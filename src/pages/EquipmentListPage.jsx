@@ -1,42 +1,43 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-
-const INITIAL_ROWS = [
-  {
-    id: 1,
-    inv: '104582',
-    name: 'Системный блок Intel Core i5',
-    specs: 'Стоимость: 62 000 руб.',
-    category: 'Системный блок',
-    room: 'А-301',
-    responsible: 'Петров А.С.',
-    status: 'В ремонте',
-    date: '12.02.2023',
-  },
-];
+// Подключаем функции получения данных из слоя API
+import { getEquipmentList } from '../api/equipmentApi';
 
 export default function EquipmentListPage() {
-  const [rows, setRows] = useState(INITIAL_ROWS);
+  // Состояние для хранения строк таблицы реестра техники
+  const [rows, setRows] = useState([]);
 
+  // Загружаем данные из API при первом открытии страницы
+  useEffect(() => {
+    const loadEquipment = async () => {
+      const equipRes = await getEquipmentList();
+
+      // Приводим поля из JSON-файла к формату строк таблицы
+      const formattedRows = equipRes.map((item) => ({
+        id: item.id,
+        inv: item.inventory_number || item.inv || '—',
+        name: item.name,
+        specs: item.cost
+          ? `Стоимость: ${Number(item.cost).toLocaleString('ru-RU')} руб.`
+          : item.specs || '',
+        category: item.category,
+        room: item.room || '—',
+        responsible: item.responsible || 'Не назначен',
+        status: item.status,
+        date: item.purchase_date || item.date || '—',
+      }));
+
+      setRows(formattedRows);
+    };
+
+    loadEquipment();
+  }, []);
+
+  // Определяем CSS-класс цветной плашки в зависимости от статуса техники
   const getStatusClass = (status) => {
     if (status === 'Исправна') return 'status-pill status-green';
     if (status === 'В ремонте') return 'status-pill status-orange';
     return 'status-pill status-gray';
-  };
-
-  const handleAddPlaceholder = () => {
-    const newRow = {
-      id: Date.now(),
-      inv: 'УКТ-000147',
-      name: 'Новая единица техники',
-      specs: 'Стоимость: 54 000 руб.',
-      category: 'Системный блок',
-      room: 'А-301',
-      responsible: 'Иванов И.П.',
-      status: 'Исправна',
-      date: new Date().toLocaleDateString('ru-RU'),
-    };
-    setRows((prev) => [newRow, ...prev]);
   };
 
   return (
@@ -54,35 +55,12 @@ export default function EquipmentListPage() {
           <h1>Реестр компьютерной техники</h1>
           <p className="page-subtitle">Вся техника университета — в одном реестре</p>
         </div>
-        <button className="btn btn-primary" onClick={handleAddPlaceholder}>
+        <button className="btn btn-primary">
           Добавить технику
         </button>
       </div>
 
-      {/* Панель поиска и фильтров */}
-      <div className="filter-bar">
-        <div className="search-input-wrap">
-          <input
-            type="text"
-            className="search-input"
-            placeholder="Поиск по инвентарному номеру или названию"
-          />
-        </div>
-
-        <select className="filter-select">
-          <option value="">Аудитория</option>
-        </select>
-
-        <select className="filter-select">
-          <option value="">Статус</option>
-        </select>
-
-        <select className="filter-select">
-          <option value="">Ответственный</option>
-        </select>
-      </div>
-
-      {/* Таблица */}
+      {/* Таблица реестра техники */}
       <div className="table-card">
         <div className="table-scroll">
           <table className="equipment-table">
@@ -147,7 +125,9 @@ export default function EquipmentListPage() {
 
         {/* Подвал таблицы и пагинация */}
         <div className="table-footer">
-          <div className="table-info">Показано 1–{rows.length} из 15</div>
+          <div className="table-info">
+            Показано 1–{rows.length} из {rows.length}
+          </div>
 
           <div className="table-pagination-controls">
             <select className="page-size-select" defaultValue="5">

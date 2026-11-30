@@ -1,13 +1,64 @@
+import { useState, useEffect } from 'react';
+// Подключаем функции получения данных из слоя API
+import {
+  getRooms,
+  getResponsibles,
+  getEquipmentList,
+  getRepairs,
+} from '../api/equipmentApi';
+
+// Компонент справочников и журнала ремонтов:
+// отображает данные в зависимости от переданного prop type ('rooms' | 'responsibles' | 'repairs')
 export default function DirectoriesPage({ type }) {
+  // Состояния для списков аудиторий, ответственных лиц, техники и ремонтов
+  const [rooms, setRooms] = useState([]);
+  const [responsibles, setResponsibles] = useState([]);
+  const [equipment, setEquipment] = useState([]);
+  const [repairs, setRepairs] = useState([]);
+
+  // Загружаем данные из API при монтировании компонента
+  useEffect(() => {
+    const loadData = async () => {
+      const [roomsRes, respRes, equipRes, repairsRes] = await Promise.all([
+        getRooms(),
+        getResponsibles(),
+        getEquipmentList(),
+        getRepairs(),
+      ]);
+
+      setRooms(roomsRes);
+      setResponsibles(respRes);
+      setEquipment(equipRes);
+      setRepairs(repairsRes);
+    };
+
+    loadData();
+  }, []);
+
+  // Подсчитываем количество единиц техники в конкретной аудитории по её номеру
+  const getRoomEquipmentCount = (roomNumber) => {
+    return equipment.filter((item) => item.room === roomNumber).length;
+  };
+
+  // Формируем читаемое название оборудования по equipment_id для журнала ремонтов
+  const getEquipmentLabel = (equipmentId) => {
+    const found = equipment.find((item) => Number(item.id) === Number(equipmentId));
+    if (!found) return `Оборудование #${equipmentId}`;
+    return `${found.name} (${found.inventory_number})`;
+  };
+
+  // Ветка 1: Справочник учебных аудиторий
   if (type === 'rooms') {
     return (
       <div>
+        {/* Хлебные крошки */}
         <div className="breadcrumbs">
           <span>Справочники</span>
           <span className="crumb-sep"></span>
           <span className="crumb-current">Аудитории</span>
         </div>
 
+        {/* Заголовок раздела */}
         <div className="page-header">
           <div>
             <h1>Учебные аудитории</h1>
@@ -18,6 +69,7 @@ export default function DirectoriesPage({ type }) {
           </button>
         </div>
 
+        {/* Таблица аудиторий из rooms.json */}
         <div className="table-card">
           <div className="table-scroll">
             <table className="equipment-table">
@@ -30,24 +82,14 @@ export default function DirectoriesPage({ type }) {
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td><span className="room-badge">А-301</span></td>
-                  <td className="text-muted">Главный корпус</td>
-                  <td className="text-muted">3</td>
-                  <td className="text-muted">5</td>
-                </tr>
-                <tr>
-                  <td><span className="room-badge">Б-214</span></td>
-                  <td className="text-muted">Главный корпус</td>
-                  <td className="text-muted">2</td>
-                  <td className="text-muted">6</td>
-                </tr>
-                <tr>
-                  <td><span className="room-badge">В-108</span></td>
-                  <td className="text-muted">УЛК</td>
-                  <td className="text-muted">1</td>
-                  <td className="text-muted">4</td>
-                </tr>
+                {rooms.map((room) => (
+                  <tr key={room.id}>
+                    <td><span className="room-badge">{room.number}</span></td>
+                    <td className="text-muted">{room.building}</td>
+                    <td className="text-muted">{room.floor}</td>
+                    <td className="text-muted">{getRoomEquipmentCount(room.number)}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -56,15 +98,18 @@ export default function DirectoriesPage({ type }) {
     );
   }
 
+  // Ветка 2: Справочник материально ответственных лиц
   if (type === 'responsibles') {
     return (
       <div>
+        {/* Хлебные крошки */}
         <div className="breadcrumbs">
           <span>Справочники</span>
           <span className="crumb-sep"></span>
           <span className="crumb-current">Ответственные лица</span>
         </div>
 
+        {/* Заголовок раздела */}
         <div className="page-header">
           <div>
             <h1>Материально ответственные лица</h1>
@@ -75,6 +120,7 @@ export default function DirectoriesPage({ type }) {
           </button>
         </div>
 
+        {/* Таблица материально ответственных лиц из responsible_persons.json */}
         <div className="table-card">
           <div className="table-scroll">
             <table className="equipment-table">
@@ -87,24 +133,14 @@ export default function DirectoriesPage({ type }) {
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td style={{ fontWeight: 600 }}>Иванов И. П.</td>
-                  <td className="text-muted">Зав. лабораторией</td>
-                  <td className="text-muted">+7 (911) 123-45-67</td>
-                  <td className="text-muted">ivanov@voenmeh.ru</td>
-                </tr>
-                <tr>
-                  <td style={{ fontWeight: 600 }}>Петрова Е. А.</td>
-                  <td className="text-muted">Старший лаборант</td>
-                  <td className="text-muted">+7 (911) 234-56-78</td>
-                  <td className="text-muted">petrova@voenmeh.ru</td>
-                </tr>
-                <tr>
-                  <td style={{ fontWeight: 600 }}>Смирнов А. В.</td>
-                  <td className="text-muted">Инженер-программист</td>
-                  <td className="text-muted">+7 (911) 345-67-89</td>
-                  <td className="text-muted">smirnov@voenmeh.ru</td>
-                </tr>
+                {responsibles.map((person) => (
+                  <tr key={person.id}>
+                    <td style={{ fontWeight: 600 }}>{person.full_name}</td>
+                    <td className="text-muted">{person.position}</td>
+                    <td className="text-muted">{person.phone}</td>
+                    <td className="text-muted">{person.email}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -113,14 +149,17 @@ export default function DirectoriesPage({ type }) {
     );
   }
 
+  // Ветка 3: Журнал ремонтов (по умолчанию, когда type не 'rooms' и не 'responsibles')
   return (
     <div>
+      {/* Хлебные крошки */}
       <div className="breadcrumbs">
         <span>Обслуживание</span>
         <span className="crumb-sep"></span>
         <span className="crumb-current">Ремонты</span>
       </div>
 
+      {/* Заголовок раздела */}
       <div className="page-header">
         <div>
           <h1>Журнал ремонтов</h1>
@@ -128,6 +167,7 @@ export default function DirectoriesPage({ type }) {
         </div>
       </div>
 
+      {/* Таблица заявок на ремонт из repairs.json */}
       <div className="table-card">
         <div className="table-scroll">
           <table className="equipment-table">
@@ -141,30 +181,30 @@ export default function DirectoriesPage({ type }) {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td className="text-muted">25.11.2026</td>
-                <td style={{ fontWeight: 600 }}>Ноутбук Lenovo ThinkPad (УКТ-000145)</td>
-                <td className="text-muted">Не запускается ОС, диагностика SSD</td>
-                <td className="text-muted">—</td>
-                <td>
-                  <span className="status-pill status-orange">
-                    <span className="status-dot" />
-                    Открыт
-                  </span>
-                </td>
-              </tr>
-              <tr>
-                <td className="text-muted">11.03.2025</td>
-                <td style={{ fontWeight: 600 }}>Системный блок Intel Core i5 (УКТ-000142)</td>
-                <td className="text-muted">Перегрев процессора, замена термопасты</td>
-                <td className="text-muted">2 500 руб.</td>
-                <td>
-                  <span className="status-pill status-green">
-                    <span className="status-dot" />
-                    Закрыт
-                  </span>
-                </td>
-              </tr>
+              {repairs.map((repair) => (
+                <tr key={repair.id}>
+                  <td className="text-muted">{repair.created_at}</td>
+                  <td style={{ fontWeight: 600 }}>{getEquipmentLabel(repair.equipment_id)}</td>
+                  <td className="text-muted">{repair.description}</td>
+                  <td className="text-muted">
+                    {repair.cost !== null && repair.cost !== undefined
+                      ? `${Number(repair.cost).toLocaleString('ru-RU')} руб.`
+                      : '—'}
+                  </td>
+                  <td>
+                    <span
+                      className={
+                        repair.status === 'Открыт'
+                          ? 'status-pill status-orange'
+                          : 'status-pill status-green'
+                      }
+                    >
+                      <span className="status-dot" />
+                      {repair.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
