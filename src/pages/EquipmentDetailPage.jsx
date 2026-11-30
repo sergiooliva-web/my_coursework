@@ -1,37 +1,60 @@
+import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-
-const MOCK_REPAIRS = [
-  {
-    id: 1,
-    createdAt: '24.11.2026',
-    description: 'Не включается: диагностика блока питания',
-    subtext: 'Заявка № РМ-2026-031 · Диагностика',
-    completedAt: '',
-    cost: '',
-    status: 'Открыт',
-  },
-  {
-    id: 2,
-    createdAt: '11.03.2025',
-    description: 'Перегрев процессора, замена термопасты',
-    subtext: 'Заявка № РМ-2025-014 · Обслуживание завершено',
-    completedAt: '13.03.2025',
-    cost: '2 500 руб.',
-    status: 'Закрыт',
-  },
-  {
-    id: 3,
-    createdAt: '18.09.2024',
-    description: 'Неисправность SSD, замена накопителя',
-    subtext: 'Заявка № РМ-2024-028 · Накопитель заменён',
-    completedAt: '20.09.2024',
-    cost: '6 800 руб.',
-    status: 'Закрыт',
-  },
-];
+// Подключаем функции получения данных из слоя API
+import { getEquipmentList, getRepairs } from '../api/equipmentApi';
 
 export default function EquipmentDetailPage() {
+  // Получаем id единицы техники из адресной строки (/equipment/:id)
   const { id } = useParams();
+
+  // Состояния для карточки техники и списка ремонтов по ней
+  const [equipment, setEquipment] = useState(null);
+  const [repairs, setRepairs] = useState([]);
+
+  // Загружаем данные техники и историю её ремонтов при смене id
+  useEffect(() => {
+    const loadDetails = async () => {
+      const [equipList, repairsList] = await Promise.all([
+        getEquipmentList(),
+        getRepairs(),
+      ]);
+
+      // Ищем нужную запись по id из URL (если не найдена — берём первую для примера)
+      const found =
+        equipList.find((item) => String(item.id) === String(id)) ||
+        equipList[0] ||
+        null;
+
+      setEquipment(found);
+
+      // Фильтруем заявки на ремонт, относящиеся к выбранной единице техники
+      if (found) {
+        const itemRepairs = repairsList.filter(
+          (rep) => Number(rep.equipment_id) === Number(found.id)
+        );
+        setRepairs(itemRepairs);
+      } else {
+        setRepairs([]);
+      }
+    };
+
+    loadDetails();
+  }, [id]);
+
+  // Определяем класс бейджа в зависимости от статуса техники
+  const getStatusClass = (status) => {
+    if (status === 'Исправна') return 'status-pill status-green';
+    if (status === 'В ремонте') return 'status-pill status-orange';
+    return 'status-pill status-gray';
+  };
+
+  // Считаем количество открытых заявок на ремонт
+  const openRepairsCount = repairs.filter((rep) => rep.status === 'Открыт').length;
+
+  // Если данные ещё не загружены, показываем простой индикатор
+  if (!equipment) {
+    return <div>Загрузка данных об оборудовании...</div>;
+  }
 
   return (
     <div>
@@ -45,12 +68,13 @@ export default function EquipmentDetailPage() {
       {/* Заголовок и кнопки действий */}
       <div className="page-header">
         <div>
-          <h1>Карточка техники: Инв. № 104582</h1>
+          <h1>Карточка техники: Инв. № {equipment.inventory_number}</h1>
           <p className="page-subtitle">Информация об оборудовании и история обслуживания</p>
         </div>
 
         <div className="detail-actions">
-          <select className="filter-select" defaultValue="В ремонте">
+          {/* Выпадающий список смены статуса оборудования */}
+          <select className="filter-select" defaultValue={equipment.status}>
             <option value="" disabled>Изменить статус</option>
             <option value="Исправна">Исправна</option>
             <option value="В ремонте">В ремонте</option>
@@ -72,47 +96,53 @@ export default function EquipmentDetailPage() {
         <div className="detail-info-grid">
           <div className="detail-field">
             <span className="detail-label">Наименование</span>
-            <span className="detail-value">Системный блок Intel Core i5</span>
+            <span className="detail-value">{equipment.name}</span>
           </div>
 
           <div className="detail-field">
             <span className="detail-label">Категория</span>
-            <span className="detail-value">Системный блок</span>
+            <span className="detail-value">{equipment.category}</span>
           </div>
 
           <div className="detail-field">
             <span className="detail-label">Аудитория</span>
-            <span className="detail-value">Ауд. 305 (Главный корпус)</span>
+            <span className="detail-value">{equipment.room || '—'}</span>
           </div>
 
           <div className="detail-field">
             <span className="detail-label">Ответственный</span>
-            <span className="detail-value">Петров А.С.</span>
+            <span className="detail-value">{equipment.responsible || 'Не назначен'}</span>
           </div>
 
           <div className="detail-field">
             <span className="detail-label">Дата ввода</span>
-            <span className="detail-value">12.02.2023</span>
+            <span className="detail-value">{equipment.purchase_date || '—'}</span>
           </div>
 
           <div className="detail-field">
             <span className="detail-label">Стоимость</span>
-            <span className="detail-value">62 000 руб.</span>
+            <span className="detail-value">
+              {equipment.cost
+                ? `${Number(equipment.cost).toLocaleString('ru-RU')} руб.`
+                : '—'}
+            </span>
           </div>
 
           <div className="detail-field">
             <span className="detail-label">Статус</span>
             <div>
-              <span className="status-pill status-orange">
+              <span className={getStatusClass(equipment.status)}>
                 <span className="status-dot" />
-                В ремонте
+                {equipment.status}
               </span>
             </div>
           </div>
 
           <div className="detail-field">
             <span className="detail-label">Инвентарный номер</span>
-            <span className="detail-value">104582 (ID #{id})</span>
+            <span className="detail-value">
+              {equipment.inventory_number} (ID #{equipment.id})
+            </span>
           </div>
         </div>
       </div>
@@ -121,11 +151,14 @@ export default function EquipmentDetailPage() {
       <div className="repairs-section-header">
         <div className="repairs-title-wrap">
           <h2>История ремонтов</h2>
-          <span className="count-badge">{MOCK_REPAIRS.length}</span>
+          <span className="count-badge">{repairs.length}</span>
         </div>
-        <span className="open-repairs-note">1 открытая заявка</span>
+        <span className="open-repairs-note">
+          {openRepairsCount} открытых заявок
+        </span>
       </div>
 
+      {/* Таблица заявок на ремонт для выбранной единицы техники */}
       <div className="table-card">
         <div className="table-scroll">
           <table className="equipment-table">
@@ -139,17 +172,20 @@ export default function EquipmentDetailPage() {
               </tr>
             </thead>
             <tbody>
-              {MOCK_REPAIRS.map((rep) => (
+              {repairs.map((rep) => (
                 <tr key={rep.id}>
-                  <td className="text-muted">{rep.createdAt}</td>
+                  <td className="text-muted">{rep.created_at}</td>
                   <td>
                     <div className="equip-title-link" style={{ cursor: 'default' }}>
                       {rep.description}
                     </div>
-                    <div className="equip-specs">{rep.subtext}</div>
                   </td>
-                  <td className="text-muted">{rep.completedAt}</td>
-                  <td className="text-muted" style={{ fontWeight: 500 }}>{rep.cost}</td>
+                  <td className="text-muted">{rep.completed_at || '—'}</td>
+                  <td className="text-muted" style={{ fontWeight: 500 }}>
+                    {rep.cost !== null && rep.cost !== undefined
+                      ? `${Number(rep.cost).toLocaleString('ru-RU')} руб.`
+                      : '—'}
+                  </td>
                   <td style={{ textAlign: 'right' }}>
                     <span
                       className={

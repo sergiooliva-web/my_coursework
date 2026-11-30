@@ -1,174 +1,245 @@
+import { useState, useEffect } from 'react';
+import RoomFormModal from '../components/business/RoomFormModal';
+import ResponsibleFormModal from '../components/business/ResponsibleFormModal';
+// Подключаем функции получения данных из слоя API
+import {
+    getRooms,
+    getResponsibles,
+    getEquipmentList,
+    getRepairs,
+} from '../api/equipmentApi';
+
+// Компонент справочников и журнала ремонтов:
+// отображает данные в зависимости от переданного prop type ('rooms' | 'responsibles' | 'repairs')
 export default function DirectoriesPage({ type }) {
-  if (type === 'rooms') {
+    // Состояния для списков аудиторий, ответственных лиц, техники и ремонтов
+    const [rooms, setRooms] = useState([]);
+    const [responsibles, setResponsibles] = useState([]);
+    const [equipment, setEquipment] = useState([]);
+    const [repairs, setRepairs] = useState([]);
+
+    const [isRoomModalOpen, setIsRoomModalOpen] = useState(false);
+    const [isResponsibleModalOpen, setIsResponsibleModalOpen] = useState(false);
+
+
+    // Загружаем данные из API при монтировании компонента
+    useEffect(() => {
+        const loadData = async () => {
+            const [roomsRes, respRes, equipRes, repairsRes] = await Promise.all([
+                getRooms(),
+                getResponsibles(),
+                getEquipmentList(),
+                getRepairs(),
+            ]);
+
+            setRooms(roomsRes);
+            setResponsibles(respRes);
+            setEquipment(equipRes);
+            setRepairs(repairsRes);
+        };
+
+        loadData();
+    }, []);
+
+    // Подсчитываем количество единиц техники в конкретной аудитории по её номеру
+    const getRoomEquipmentCount = (roomNumber) => {
+        return equipment.filter((item) => item.room === roomNumber).length;
+    };
+
+    // Формируем читаемое название оборудования по equipment_id для журнала ремонтов
+    const getEquipmentLabel = (equipmentId) => {
+        const found = equipment.find((item) => Number(item.id) === Number(equipmentId));
+        if (!found) return `Оборудование #${equipmentId}`;
+        return `${found.name} (${found.inventory_number})`;
+    };
+
+    // Ветка 1: Справочник учебных аудиторий
+    if (type === 'rooms') {
+        return (
+            <div>
+                {/* Хлебные крошки */}
+                <div className="breadcrumbs">
+                    <span>Справочники</span>
+                    <span className="crumb-sep"></span>
+                    <span className="crumb-current">Аудитории</span>
+                </div>
+
+                {/* Заголовок раздела */}
+                <div className="page-header">
+                    <div>
+                        <h1>Учебные аудитории</h1>
+                        <p className="page-subtitle">Справочник помещений и корпусов университета</p>
+                    </div>
+                    <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => setIsRoomModalOpen(true)}
+                    >
+                        Добавить аудиторию
+                    </button>
+                </div>
+
+                {/* Таблица аудиторий из rooms.json */}
+                <div className="table-card">
+                    <div className="table-scroll">
+                        <table className="equipment-table">
+                            <thead>
+                                <tr>
+                                    <th>Номер аудитории</th>
+                                    <th>Корпус</th>
+                                    <th>Этаж</th>
+                                    <th>Единиц техники</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rooms.map((room) => (
+                                    <tr key={room.id}>
+                                        <td><span className="room-badge">{room.number}</span></td>
+                                        <td className="text-muted">{room.building}</td>
+                                        <td className="text-muted">{room.floor}</td>
+                                        <td className="text-muted">{getRoomEquipmentCount(room.number)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                            // Само модальное окно внизу разметки страницы:
+                <RoomFormModal
+                    isOpen={isRoomModalOpen}
+                    onClose={() => setIsRoomModalOpen(false)}
+                    onSave={(newRoom) => {
+                        console.log('Новая аудитория:', newRoom);
+                        setIsRoomModalOpen(false);
+                    }}
+                />
+            </div>
+        );
+    }
+
+    // Ветка 2: Справочник материально ответственных лиц
+    if (type === 'responsibles') {
+        return (
+            <div>
+                {/* Хлебные крошки */}
+                <div className="breadcrumbs">
+                    <span>Справочники</span>
+                    <span className="crumb-sep"></span>
+                    <span className="crumb-current">Ответственные лица</span>
+                </div>
+
+                {/* Заголовок раздела */}
+                <div className="page-header">
+                    <div>
+                        <h1>Материально ответственные лица</h1>
+                        <p className="page-subtitle">Сотрудники, закрепленные за оборудованием аудиторий</p>
+                    </div>
+                    <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => setIsResponsibleModalOpen(true)}
+                    >
+                        Добавить ответственного
+                    </button>
+                </div>
+
+                {/* Таблица материально ответственных лиц из responsible_persons.json */}
+                <div className="table-card">
+                    <div className="table-scroll">
+                        <table className="equipment-table">
+                            <thead>
+                                <tr>
+                                    <th>ФИО</th>
+                                    <th>Должность</th>
+                                    <th>Телефон</th>
+                                    <th>Email</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {responsibles.map((person) => (
+                                    <tr key={person.id}>
+                                        <td style={{ fontWeight: 600 }}>{person.full_name}</td>
+                                        <td className="text-muted">{person.position}</td>
+                                        <td className="text-muted">{person.phone}</td>
+                                        <td className="text-muted">{person.email}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <ResponsibleFormModal
+                    isOpen={isResponsibleModalOpen}
+                    onClose={() => setIsResponsibleModalOpen(false)}
+                    onSave={(newResponsible) => {
+                        console.log('Новый ответственный:', newResponsible);
+                        setIsResponsibleModalOpen(false);
+                    }}
+                />
+            </div>
+        );
+    }
+
+    // Ветка 3: Журнал ремонтов (по умолчанию, когда type не 'rooms' и не 'responsibles')
     return (
-      <div>
-        <div className="breadcrumbs">
-          <span>Справочники</span>
-          <span className="crumb-sep"></span>
-          <span className="crumb-current">Аудитории</span>
-        </div>
-
-        <div className="page-header">
-          <div>
-            <h1>Учебные аудитории</h1>
-            <p className="page-subtitle">Справочник помещений и корпусов университета</p>
-          </div>
-          <button className="btn btn-primary">
-            Добавить аудиторию
-          </button>
-        </div>
-
-        <div className="table-card">
-          <div className="table-scroll">
-            <table className="equipment-table">
-              <thead>
-                <tr>
-                  <th>Номер аудитории</th>
-                  <th>Корпус</th>
-                  <th>Этаж</th>
-                  <th>Единиц техники</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><span className="room-badge">А-301</span></td>
-                  <td className="text-muted">Главный корпус</td>
-                  <td className="text-muted">3</td>
-                  <td className="text-muted">5</td>
-                </tr>
-                <tr>
-                  <td><span className="room-badge">Б-214</span></td>
-                  <td className="text-muted">Главный корпус</td>
-                  <td className="text-muted">2</td>
-                  <td className="text-muted">6</td>
-                </tr>
-                <tr>
-                  <td><span className="room-badge">В-108</span></td>
-                  <td className="text-muted">УЛК</td>
-                  <td className="text-muted">1</td>
-                  <td className="text-muted">4</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (type === 'responsibles') {
-    return (
-      <div>
-        <div className="breadcrumbs">
-          <span>Справочники</span>
-          <span className="crumb-sep"></span>
-          <span className="crumb-current">Ответственные лица</span>
-        </div>
-
-        <div className="page-header">
-          <div>
-            <h1>Материально ответственные лица</h1>
-            <p className="page-subtitle">Сотрудники, закрепленные за оборудованием аудиторий</p>
-          </div>
-          <button className="btn btn-primary">
-            Добавить ответственного
-          </button>
-        </div>
-
-        <div className="table-card">
-          <div className="table-scroll">
-            <table className="equipment-table">
-              <thead>
-                <tr>
-                  <th>ФИО</th>
-                  <th>Должность</th>
-                  <th>Телефон</th>
-                  <th>Email</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td style={{ fontWeight: 600 }}>Иванов И. П.</td>
-                  <td className="text-muted">Зав. лабораторией</td>
-                  <td className="text-muted">+7 (911) 123-45-67</td>
-                  <td className="text-muted">ivanov@voenmeh.ru</td>
-                </tr>
-                <tr>
-                  <td style={{ fontWeight: 600 }}>Петрова Е. А.</td>
-                  <td className="text-muted">Старший лаборант</td>
-                  <td className="text-muted">+7 (911) 234-56-78</td>
-                  <td className="text-muted">petrova@voenmeh.ru</td>
-                </tr>
-                <tr>
-                  <td style={{ fontWeight: 600 }}>Смирнов А. В.</td>
-                  <td className="text-muted">Инженер-программист</td>
-                  <td className="text-muted">+7 (911) 345-67-89</td>
-                  <td className="text-muted">smirnov@voenmeh.ru</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <div className="breadcrumbs">
-        <span>Обслуживание</span>
-        <span className="crumb-sep"></span>
-        <span className="crumb-current">Ремонты</span>
-      </div>
-
-      <div className="page-header">
         <div>
-          <h1>Журнал ремонтов</h1>
-          <p className="page-subtitle">Все заявки на обслуживание и ремонт техники</p>
-        </div>
-      </div>
+            {/* Хлебные крошки */}
+            <div className="breadcrumbs">
+                <span>Обслуживание</span>
+                <span className="crumb-sep"></span>
+                <span className="crumb-current">Ремонты</span>
+            </div>
 
-      <div className="table-card">
-        <div className="table-scroll">
-          <table className="equipment-table">
-            <thead>
-              <tr>
-                <th>Дата создания</th>
-                <th>Оборудование</th>
-                <th>Описание неисправности</th>
-                <th>Стоимость</th>
-                <th>Статус</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="text-muted">25.11.2026</td>
-                <td style={{ fontWeight: 600 }}>Ноутбук Lenovo ThinkPad (УКТ-000145)</td>
-                <td className="text-muted">Не запускается ОС, диагностика SSD</td>
-                <td className="text-muted">—</td>
-                <td>
-                  <span className="status-pill status-orange">
-                    <span className="status-dot" />
-                    Открыт
-                  </span>
-                </td>
-              </tr>
-              <tr>
-                <td className="text-muted">11.03.2025</td>
-                <td style={{ fontWeight: 600 }}>Системный блок Intel Core i5 (УКТ-000142)</td>
-                <td className="text-muted">Перегрев процессора, замена термопасты</td>
-                <td className="text-muted">2 500 руб.</td>
-                <td>
-                  <span className="status-pill status-green">
-                    <span className="status-dot" />
-                    Закрыт
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+            {/* Заголовок раздела */}
+            <div className="page-header">
+                <div>
+                    <h1>Журнал ремонтов</h1>
+                    <p className="page-subtitle">Все заявки на обслуживание и ремонт техники</p>
+                </div>
+            </div>
+
+            {/* Таблица заявок на ремонт из repairs.json */}
+            <div className="table-card">
+                <div className="table-scroll">
+                    <table className="equipment-table">
+                        <thead>
+                            <tr>
+                                <th>Дата создания</th>
+                                <th>Оборудование</th>
+                                <th>Описание неисправности</th>
+                                <th>Стоимость</th>
+                                <th>Статус</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {repairs.map((repair) => (
+                                <tr key={repair.id}>
+                                    <td className="text-muted">{repair.created_at}</td>
+                                    <td style={{ fontWeight: 600 }}>{getEquipmentLabel(repair.equipment_id)}</td>
+                                    <td className="text-muted">{repair.description}</td>
+                                    <td className="text-muted">
+                                        {repair.cost !== null && repair.cost !== undefined
+                                            ? `${Number(repair.cost).toLocaleString('ru-RU')} руб.`
+                                            : '—'}
+                                    </td>
+                                    <td>
+                                        <span
+                                            className={
+                                                repair.status === 'Открыт'
+                                                    ? 'status-pill status-orange'
+                                                    : 'status-pill status-green'
+                                            }
+                                        >
+                                            <span className="status-dot" />
+                                            {repair.status}
+                                        </span>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
-      </div>
-    </div>
-  );
+    );
 }
