@@ -1,0 +1,5 @@
+[
+    { "id": 1, "login": "admin", "password": "admin", "fullName": "Иванов И.И.", "role": "ADMIN" },
+    { "id": 2, "login": "operator", "password": "operator", "fullName": "Петров П.П.", "role": "OPERATOR" },
+    { "id": 3, "login": "accountant", "password": "accountant", "fullName": "Сидорова А.А.", "role": "ACCOUNTANT" }
+]
