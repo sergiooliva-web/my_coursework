@@ -1,45 +1,35 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-// Подключаем функции получения данных из слоя API
-import { getEquipmentList, createEquipment } from '../api/equipmentApi';
 import { getRooms } from '../api/roomsApi';
+import { getResponsibles } from '../api/responsiblesApi';
+import { getEquipmentList, createEquipment, deleteEquipment } from '../api/equipmentApi';
 import EquipmentFormModal from '../components/business/EquipmentFormModal';
-import {getResponsibles, createResponsible} from '../api/responsiblesApi';
+import ConfirmDeleteModal from '../components/business/ConfirmDeleteModal';
 
+// Страница реестра компьютерной техники: поиск, фильтрация, пагинация, добавление и удаление записей
 export default function EquipmentListPage() {
-    // Состояние для хранения строк таблицы реестра техники
-    const [rows, setRows] = useState([]);
-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    // Основные списки для таблицы и фильтров
     const [equipment, setEquipment] = useState([]);
     const [rooms, setRooms] = useState([]);
     const [responsibles, setResponsibles] = useState([]);
 
-    // Загружаем данные из API при первом открытии страницы
-    useEffect(() => {
-        const loadEquipment = async () => {
-            const equipRes = await getEquipmentList();
+    // Модальное окно добавления техники
+    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
-            // Приводим поля из JSON-файла к формату строк таблицы
-            const formattedRows = equipRes.map((item) => ({
-                id: item.id,
-                inv: item.inventory_number || item.inv || '—',
-                name: item.name,
-                specs: item.cost
-                    ? `Стоимость: ${Number(item.cost).toLocaleString('ru-RU')} руб.`
-                    : item.specs || '',
-                category: item.category,
-                room: item.room || '—',
-                responsible: item.responsible || 'Не назначен',
-                status: item.status,
-                date: item.purchase_date || item.date || '—',
-            }));
+    // Поиск и фильтры
+    const [searchQuery, setSearchQuery] = useState('');
+    const [selectedRoom, setSelectedRoom] = useState('');
+    const [selectedStatus, setSelectedStatus] = useState('');
+    const [selectedResponsible, setSelectedResponsible] = useState('');
 
-            setRows(formattedRows);
-        };
+    // Клиентская пагинация
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(5);
 
-        loadEquipment();
-    }, []);
+    // Запись, выбранная для удаления через модальное окно подтверждения
+    const [equipmentToDelete, setEquipmentToDelete] = useState(null);
 
+    // Загружаем технику и справочники при открытии страницы
     useEffect(() => {
         let isMounted = true;
 
@@ -63,12 +53,17 @@ export default function EquipmentListPage() {
         };
     }, []);
 
-    // Формируем единицу техники и добавляем в конец массива equipment
+    // Возвращаем на первую страницу при смене поиска, фильтров или размера страницы
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery, selectedRoom, selectedStatus, selectedResponsible, pageSize]);
+
+    // Создаём запись о технике и добавляем её в конец массива equipment
     const handleAddEquipment = async (formValues) => {
-        const selectedRoom = rooms.find(
+        const roomObj = rooms.find(
             (room) => String(room.id) === String(formValues.room_id)
         );
-        const selectedResponsible = responsibles.find(
+        const responsibleObj = responsibles.find(
             (person) => String(person.id) === String(formValues.responsible_person_id)
         );
 
@@ -77,22 +72,105 @@ export default function EquipmentListPage() {
             inventory_number: String(formValues.inventory_number).trim(),
             name: String(formValues.name).trim(),
             cost: Number(formValues.cost),
-            room_number: selectedRoom?.number ?? '',
-            building: selectedRoom?.building ?? '',
-            responsible_name: selectedResponsible?.full_name ?? '',
+            room: roomObj?.number ?? formValues.room ?? '',
+            responsible: responsibleObj?.full_name ?? formValues.responsible ?? '',
         };
 
         const createdItem = await createEquipment(payload, equipment);
-        setEquipment((prev) => [...prev, createdItem]);
+
+        setEquipment((prev) => {
+            const nextList = [...prev, createdItem];
+            console.log('[EquipmentListPage] Добавлена техника (в конец списка):', nextList);
+            return nextList;
+        });
+
         setIsAddModalOpen(false);
     };
 
-    // Определяем CSS-класс цветной плашки в зависимости от статуса техники
+    // Открываем модальное окно подтверждения удаления
+    const handleRequestDeleteEquipment = (item) => {
+        setEquipmentToDelete(item);
+    };
+
+    // Закрываем модальное окно подтверждения без удаления
+    const handleCancelDeleteEquipment = () => {
+        setEquipmentToDelete(null);
+    };
+
+    // Удаляем запись после подтверждения в модальном окне
+    const handleConfirmDeleteEquipment = async () => {
+        if (!equipmentToDelete) return;
+
+        const targetId = equipmentToDelete.id;
+        const nextList = await deleteEquipment(targetId, equipment);
+        console.log('[EquipmentListPage] Подтверждено удаление техники id:', targetId, nextList);
+        setEquipment(nextList);
+        setEquipmentToDelete(null);
+    };
+
+    // Класс цветной плашки в зависимости от статуса техники
     const getStatusClass = (status) => {
         if (status === 'Исправна') return 'status-pill status-green';
         if (status === 'В ремонте') return 'status-pill status-orange';
         return 'status-pill status-gray';
     };
+
+    // Списки значений для фильтров
+    const roomOptions = [...new Set(equipment.map((item) => item.room).filter(Boolean))];
+    const statusOptions = [...new Set(equipment.map((item) => item.status).filter(Boolean))];
+    const responsibleOptions = [
+        ...new Set(equipment.map((item) => item.responsible).filter(Boolean)),
+    ];
+
+    // Поиск активируется от 3 символов по инвентарному номеру или наименованию
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+    const isSearchActive = normalizedQuery.length >= 3;
+
+    const filteredEquipment = equipment.filter((item) => {
+        if (isSearchActive) {
+            const matchesInv = String(item.inventory_number || item.inv || '')
+                .toLowerCase()
+                .includes(normalizedQuery);
+            const matchesName = String(item.name || '')
+                .toLowerCase()
+                .includes(normalizedQuery);
+
+            if (!matchesInv && !matchesName) return false;
+        }
+
+        if (selectedRoom && item.room !== selectedRoom) return false;
+        if (selectedStatus && item.status !== selectedStatus) return false;
+        if (selectedResponsible && item.responsible !== selectedResponsible) return false;
+
+        return true;
+    });
+
+    // Расчёт страниц и срез текущей страницы
+    const totalItems = filteredEquipment.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const safeCurrentPage = Math.min(currentPage, totalPages);
+
+    const startIndex = (safeCurrentPage - 1) * pageSize;
+    const paginatedEquipment = filteredEquipment.slice(startIndex, startIndex + pageSize);
+
+    // Форматирование строк для таблицы
+    const formattedRows = paginatedEquipment.map((item) => ({
+        id: item.id,
+        inv: item.inventory_number || item.inv || '—',
+        name: item.name,
+        specs: item.cost
+            ? `Стоимость: ${Number(item.cost).toLocaleString('ru-RU')} руб.`
+            : item.specs || '',
+        category: item.category,
+        room: item.room || '—',
+        responsible: item.responsible || 'Не назначен',
+        status: item.status,
+        date: item.purchase_date || item.date || '—',
+    }));
+
+    const shownFrom = totalItems === 0 ? 0 : startIndex + 1;
+    const shownTo = Math.min(startIndex + paginatedEquipment.length, totalItems);
+    const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1);
 
     return (
         <div>
@@ -102,8 +180,6 @@ export default function EquipmentListPage() {
                 <span className="crumb-sep"></span>
                 <span className="crumb-current">Реестр техники</span>
             </div>
-
-            
 
             {/* Заголовок страницы */}
             <div className="page-header">
@@ -118,6 +194,84 @@ export default function EquipmentListPage() {
                 >
                     Добавить технику
                 </button>
+            </div>
+
+            {/* Панель поиска и фильтров */}
+            <div className="filter-bar">
+                <div className="search-input-wrap">
+                    <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        className="search-icon"
+                        aria-hidden="true"
+                    >
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <input
+                        type="text"
+                        className="search-input"
+                        value={searchQuery}
+                        onChange={(e) => {
+                            const nextValue = e.target.value;
+                            setSearchQuery(nextValue);
+                            console.log('[EquipmentList] Поиск:', nextValue);
+                        }}
+                        placeholder="Поиск по инвентарному номеру или названию (от 3 символов)"
+                    />
+                </div>
+
+                <select
+                    className="filter-select"
+                    value={selectedRoom}
+                    onChange={(e) => {
+                        setSelectedRoom(e.target.value);
+                        console.log('[EquipmentList] Фильтр по аудитории:', e.target.value);
+                    }}
+                >
+                    <option value="">Аудитория</option>
+                    {roomOptions.map((room) => (
+                        <option key={room} value={room}>
+                            {room}
+                        </option>
+                    ))}
+                </select>
+
+                <select
+                    className="filter-select"
+                    value={selectedStatus}
+                    onChange={(e) => {
+                        setSelectedStatus(e.target.value);
+                        console.log('[EquipmentList] Фильтр по статусу:', e.target.value);
+                    }}
+                >
+                    <option value="">Статус</option>
+                    {statusOptions.map((status) => (
+                        <option key={status} value={status}>
+                            {status}
+                        </option>
+                    ))}
+                </select>
+
+                <select
+                    className="filter-select"
+                    value={selectedResponsible}
+                    onChange={(e) => {
+                        setSelectedResponsible(e.target.value);
+                        console.log('[EquipmentList] Фильтр по ответственному:', e.target.value);
+                    }}
+                >
+                    <option value="">Ответственный</option>
+                    {responsibleOptions.map((person) => (
+                        <option key={person} value={person}>
+                            {person}
+                        </option>
+                    ))}
+                </select>
             </div>
 
             {/* Таблица реестра техники */}
@@ -139,7 +293,7 @@ export default function EquipmentListPage() {
                             </tr>
                         </thead>
                         <tbody>
-                            {rows.map((item) => (
+                            {formattedRows.map((item) => (
                                 <tr key={item.id}>
                                     <td className="inv-cell">{item.inv}</td>
                                     <td>
@@ -167,13 +321,22 @@ export default function EquipmentListPage() {
                                                 className="action-icon"
                                                 title="Просмотр / Редактировать"
                                             >
-                                                Открыть
+                                                <img src="/icons/settings.png" alt="Открыть" />
                                             </Link>
-                                            <button className="action-icon" title="Отправить в ремонт">
-                                                В ремонт
+                                            <button
+                                                type="button"
+                                                className="action-icon"
+                                                title="Отправить в ремонт"
+                                            >
+                                                <img src="/icons/construction.png" alt="Отправить в ремонт" />
                                             </button>
-                                            <button className="action-icon" title="Удалить">
-                                                Удалить
+                                            <button
+                                                type="button"
+                                                className="action-icon"
+                                                title="Удалить"
+                                                onClick={() => handleRequestDeleteEquipment(item)}
+                                            >
+                                                <img src="/icons/delete.png" alt="Удалить" />
                                             </button>
                                         </div>
                                     </td>
@@ -186,37 +349,96 @@ export default function EquipmentListPage() {
                 {/* Подвал таблицы и пагинация */}
                 <div className="table-footer">
                     <div className="table-info">
-                        Показано 1–{rows.length} из {rows.length}
+                        Показано {shownFrom}–{shownTo} из {totalItems}
                     </div>
 
                     <div className="table-pagination-controls">
-                        <select className="page-size-select" defaultValue="5">
-                            <option value="5">По 5 на странице</option>
-                            <option value="10">По 10 на странице</option>
-                            <option value="20">По 20 на странице</option>
+                        <select
+                            className="page-size-select"
+                            value={pageSize}
+                            onChange={(e) => {
+                                const nextSize = Number(e.target.value);
+                                setPageSize(nextSize);
+                                console.log('[EquipmentList] Размер страницы:', nextSize);
+                            }}
+                        >
+                            <option value={5}>По 5 на странице</option>
+                            <option value={10}>По 10 на странице</option>
+                            <option value={20}>По 20 на странице</option>
                         </select>
 
                         <div className="pagination-buttons">
-                            <button className="page-btn" disabled>
+                            <button
+                                type="button"
+                                className="page-btn"
+                                disabled={safeCurrentPage <= 1}
+                                onClick={() => {
+                                    const prevPage = Math.max(1, safeCurrentPage - 1);
+                                    setCurrentPage(prevPage);
+                                    console.log('[EquipmentList] Страница:', prevPage);
+                                }}
+                            >
                                 Назад
                             </button>
-                            <button className="page-btn active">1</button>
-                            <button className="page-btn">2</button>
-                            <button className="page-btn">3</button>
-                            <button className="page-btn">
+
+                            {pageNumbers.map((page) => (
+                                <button
+                                    key={page}
+                                    type="button"
+                                    className={page === safeCurrentPage ? 'page-btn active' : 'page-btn'}
+                                    onClick={() => {
+                                        setCurrentPage(page);
+                                        console.log('[EquipmentList] Страница:', page);
+                                    }}
+                                >
+                                    {page}
+                                </button>
+                            ))}
+
+                            <button
+                                type="button"
+                                className="page-btn"
+                                disabled={safeCurrentPage >= totalPages}
+                                onClick={() => {
+                                    const nextPage = Math.min(totalPages, safeCurrentPage + 1);
+                                    setCurrentPage(nextPage);
+                                    console.log('[EquipmentList] Страница:', nextPage);
+                                }}
+                            >
                                 Вперёд
                             </button>
                         </div>
                     </div>
                 </div>
             </div>
-            {/* Модальное окно */}
+
+            {/* Модальное окно добавления техники */}
             <EquipmentFormModal
                 isOpen={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
                 onSave={handleAddEquipment}
                 rooms={rooms}
                 responsibles={responsibles}
+            />
+
+            {/* Модальное окно подтверждения удаления единицы техники */}
+            <ConfirmDeleteModal
+                isOpen={Boolean(equipmentToDelete)}
+                onClose={handleCancelDeleteEquipment}
+                onConfirm={handleConfirmDeleteEquipment}
+                title="Подтверждение удаления"
+                subtitle="Проверьте данные записи перед удалением из реестра"
+                message={
+                    equipmentToDelete && (
+                        <p>
+                            Вы действительно хотите удалить единицу техники{' '}
+                            <strong>{equipmentToDelete.name}</strong> (инв. №{' '}
+                            {equipmentToDelete.inventory_number || equipmentToDelete.inv || '—'})?
+                        </p>
+                    )
+                }
+                confirmText="Удалить"
+                cancelText="Отмена"
             />
         </div>
     );
