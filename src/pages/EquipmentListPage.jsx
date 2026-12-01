@@ -1,14 +1,18 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 // Подключаем функции получения данных из слоя API
-import { getEquipmentList } from '../api/equipmentApi';
+import { getEquipmentList, createEquipment } from '../api/equipmentApi';
+import { getRooms } from '../api/roomsApi';
 import EquipmentFormModal from '../components/business/EquipmentFormModal';
+import {getResponsibles, createResponsible} from '../api/responsiblesApi';
 
 export default function EquipmentListPage() {
     // Состояние для хранения строк таблицы реестра техники
     const [rows, setRows] = useState([]);
-
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [equipment, setEquipment] = useState([]);
+    const [rooms, setRooms] = useState([]);
+    const [responsibles, setResponsibles] = useState([]);
 
     // Загружаем данные из API при первом открытии страницы
     useEffect(() => {
@@ -36,6 +40,53 @@ export default function EquipmentListPage() {
         loadEquipment();
     }, []);
 
+    useEffect(() => {
+        let isMounted = true;
+
+        async function loadEquipmentPageData() {
+            const [equipmentList, roomsList, responsiblesList] = await Promise.all([
+                getEquipmentList(),
+                getRooms(),
+                getResponsibles(),
+            ]);
+
+            if (!isMounted) return;
+            setEquipment(equipmentList || []);
+            setRooms(roomsList || []);
+            setResponsibles(responsiblesList || []);
+        }
+
+        loadEquipmentPageData();
+
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    // Формируем единицу техники и добавляем в конец массива equipment
+    const handleAddEquipment = async (formValues) => {
+        const selectedRoom = rooms.find(
+            (room) => String(room.id) === String(formValues.room_id)
+        );
+        const selectedResponsible = responsibles.find(
+            (person) => String(person.id) === String(formValues.responsible_person_id)
+        );
+
+        const payload = {
+            ...formValues,
+            inventory_number: String(formValues.inventory_number).trim(),
+            name: String(formValues.name).trim(),
+            cost: Number(formValues.cost),
+            room_number: selectedRoom?.number ?? '',
+            building: selectedRoom?.building ?? '',
+            responsible_name: selectedResponsible?.full_name ?? '',
+        };
+
+        const createdItem = await createEquipment(payload, equipment);
+        setEquipment((prev) => [...prev, createdItem]);
+        setIsAddModalOpen(false);
+    };
+
     // Определяем CSS-класс цветной плашки в зависимости от статуса техники
     const getStatusClass = (status) => {
         if (status === 'Исправна') return 'status-pill status-green';
@@ -51,6 +102,8 @@ export default function EquipmentListPage() {
                 <span className="crumb-sep"></span>
                 <span className="crumb-current">Реестр техники</span>
             </div>
+
+            
 
             {/* Заголовок страницы */}
             <div className="page-header">
@@ -161,6 +214,9 @@ export default function EquipmentListPage() {
             <EquipmentFormModal
                 isOpen={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
+                onSave={handleAddEquipment}
+                rooms={rooms}
+                responsibles={responsibles}
             />
         </div>
     );

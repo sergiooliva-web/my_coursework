@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-// Подключаем функции получения данных из слоя API
-import { getEquipmentList, getRepairs } from '../api/equipmentApi';
+import { getEquipmentList, updateEquipment } from '../api/equipmentApi';
+import { getRepairsList, createRepair } from '../api/repairsApi';
 
 export default function EquipmentDetailPage() {
   // Получаем id единицы техники из адресной строки (/equipment/:id)
@@ -11,12 +11,18 @@ export default function EquipmentDetailPage() {
   const [equipment, setEquipment] = useState(null);
   const [repairs, setRepairs] = useState([]);
 
+  // Состояния модального окна создания заявки на ремонт
+  const [isRepairModalOpen, setIsRepairModalOpen] = useState(false);
+  const [description, setDescription] = useState('');
+  const [cost, setCost] = useState('');
+  const [status, setStatus] = useState('Открыт');
+
   // Загружаем данные техники и историю её ремонтов при смене id
   useEffect(() => {
     const loadDetails = async () => {
       const [equipList, repairsList] = await Promise.all([
         getEquipmentList(),
-        getRepairs(),
+        getRepairsList(),
       ]);
 
       // Ищем нужную запись по id из URL (если не найдена — берём первую для примера)
@@ -41,10 +47,47 @@ export default function EquipmentDetailPage() {
     loadDetails();
   }, [id]);
 
+  // Смена статуса самой единицы техники через equipmentApi
+  const handleStatusChange = async (e) => {
+    const nextStatus = e.target.value;
+    if (!equipment || !nextStatus) return;
+
+    const updated = await updateEquipment(equipment.id, { status: nextStatus });
+    setEquipment((prev) => ({ ...prev, ...updated }));
+  };
+
+  // Добавление новой заявки на ремонт в конец списка ремонтов этой единицы техники
+  const handleAddRepair = async (e) => {
+    e.preventDefault();
+    if (!equipment || !description.trim()) return;
+
+    const payload = {
+      equipment_id: equipment.id,
+      created_at: new Date().toISOString().slice(0, 10),
+      completed_at: status === 'Закрыт' ? new Date().toISOString().slice(0, 10) : null,
+      description: description.trim(),
+      cost: cost !== '' ? Number(cost) : 0,
+      status,
+    };
+
+    const createdRepair = await createRepair(payload, repairs);
+
+    setRepairs((prev) => {
+      const nextRepairs = [...prev, createdRepair];
+      console.log('[EquipmentDetailPage] Добавлена заявка на ремонт (в конец списка):', nextRepairs);
+      return nextRepairs;
+    });
+
+    setDescription('');
+    setCost('');
+    setStatus('Открыт');
+    setIsRepairModalOpen(false);
+  };
+
   // Определяем класс бейджа в зависимости от статуса техники
-  const getStatusClass = (status) => {
-    if (status === 'Исправна') return 'status-pill status-green';
-    if (status === 'В ремонте') return 'status-pill status-orange';
+  const getStatusClass = (itemStatus) => {
+    if (itemStatus === 'Исправна') return 'status-pill status-green';
+    if (itemStatus === 'В ремонте') return 'status-pill status-orange';
     return 'status-pill status-gray';
   };
 
@@ -74,14 +117,22 @@ export default function EquipmentDetailPage() {
 
         <div className="detail-actions">
           {/* Выпадающий список смены статуса оборудования */}
-          <select className="filter-select" defaultValue={equipment.status}>
+          <select
+            className="filter-select"
+            value={equipment.status}
+            onChange={handleStatusChange}
+          >
             <option value="" disabled>Изменить статус</option>
             <option value="Исправна">Исправна</option>
             <option value="В ремонте">В ремонте</option>
             <option value="Списана">Списана</option>
           </select>
 
-          <button className="btn btn-primary">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setIsRepairModalOpen(true)}
+          >
             Заявка на ремонт
           </button>
         </div>
@@ -204,6 +255,76 @@ export default function EquipmentDetailPage() {
           </table>
         </div>
       </div>
+
+      {/* Модальное окно создания заявки на ремонт */}
+      {isRepairModalOpen && (
+        <div className="modal-backdrop" onClick={() => setIsRepairModalOpen(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Новая заявка на ремонт</h3>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => setIsRepairModalOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={handleAddRepair} className="modal-form">
+              <div className="form-group">
+                <label className="form-label">Описание неисправности</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Например: не включается блок питания"
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Стоимость, руб.</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className="form-input"
+                  value={cost}
+                  onChange={(e) => setCost(e.target.value)}
+                  placeholder="0"
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Статус заявки</label>
+                <select
+                  className="filter-select"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                >
+                  <option value="Открыт">Открыт</option>
+                  <option value="Закрыт">Закрыт</option>
+                </select>
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setIsRepairModalOpen(false)}
+                >
+                  Отмена
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Сохранить заявку
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

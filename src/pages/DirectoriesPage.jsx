@@ -1,13 +1,10 @@
 import { useState, useEffect } from 'react';
 import RoomFormModal from '../components/business/RoomFormModal';
 import ResponsibleFormModal from '../components/business/ResponsibleFormModal';
-// Подключаем функции получения данных из слоя API
-import {
-    getRooms,
-    getResponsibles,
-    getEquipmentList,
-    getRepairs,
-} from '../api/equipmentApi';
+import { getEquipmentList } from '../api/equipmentApi';
+import { getRepairsList } from '../api/repairsApi';
+import { getResponsibles, createResponsible } from '../api/responsiblesApi';
+import { getRooms, createRoom } from '../api/roomsApi';
 
 // Компонент справочников и журнала ремонтов:
 // отображает данные в зависимости от переданного prop type ('rooms' | 'responsibles' | 'repairs')
@@ -21,15 +18,14 @@ export default function DirectoriesPage({ type }) {
     const [isRoomModalOpen, setIsRoomModalOpen] = useState(false);
     const [isResponsibleModalOpen, setIsResponsibleModalOpen] = useState(false);
 
-
-    // Загружаем данные из API при монтировании компонента
+    // Загружаем данные из соответствующих модулей API при монтировании компонента
     useEffect(() => {
         const loadData = async () => {
             const [roomsRes, respRes, equipRes, repairsRes] = await Promise.all([
                 getRooms(),
                 getResponsibles(),
                 getEquipmentList(),
-                getRepairs(),
+                getRepairsList(),
             ]);
 
             setRooms(roomsRes);
@@ -51,6 +47,20 @@ export default function DirectoriesPage({ type }) {
         const found = equipment.find((item) => Number(item.id) === Number(equipmentId));
         if (!found) return `Оборудование #${equipmentId}`;
         return `${found.name} (${found.inventory_number})`;
+    };
+
+    // Приём данных из RoomFormModal, вызов createRoom и добавление аудитории в конец списка
+    const handleAddRoom = async (formValues) => {
+        const savedRoom = await createRoom(formValues, rooms);
+        setRooms((prev) => [...prev, savedRoom]);
+        setIsRoomModalOpen(false);
+    };
+
+    // Приём данных из ResponsibleFormModal, вызов createResponsible и добавление в конец списка
+    const handleAddResponsible = async (formValues) => {
+        const savedResponsible = await createResponsible(formValues, responsibles);
+        setResponsibles((prev) => [...prev, savedResponsible]);
+        setIsResponsibleModalOpen(false);
     };
 
     // Ветка 1: Справочник учебных аудиторий
@@ -104,14 +114,11 @@ export default function DirectoriesPage({ type }) {
                         </table>
                     </div>
                 </div>
-                            // Само модальное окно внизу разметки страницы:
+
                 <RoomFormModal
                     isOpen={isRoomModalOpen}
                     onClose={() => setIsRoomModalOpen(false)}
-                    onSave={(newRoom) => {
-                        console.log('Новая аудитория:', newRoom);
-                        setIsRoomModalOpen(false);
-                    }}
+                    onSave={handleAddRoom}
                 />
             </div>
         );
@@ -168,13 +175,11 @@ export default function DirectoriesPage({ type }) {
                         </table>
                     </div>
                 </div>
+
                 <ResponsibleFormModal
                     isOpen={isResponsibleModalOpen}
                     onClose={() => setIsResponsibleModalOpen(false)}
-                    onSave={(newResponsible) => {
-                        console.log('Новый ответственный:', newResponsible);
-                        setIsResponsibleModalOpen(false);
-                    }}
+                    onSave={handleAddResponsible}
                 />
             </div>
         );
