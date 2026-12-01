@@ -1,16 +1,21 @@
-# React + Vite
-
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+src/
+├── api/
+│   └── equipmentApi.js              # Слой работы с данными (сейчас — чтение/заглушки, на следующем этапе — приём данных)
+├── data/
+│   ├── equipment.json               # Реестр компьютерной техники
+│   ├── rooms.json                   # Справочник аудиторий (номер, корпус, этаж)
+│   ├── responsibles.json            # Справочник ответственных лиц (ФИО, должность, телефон, email)
+│   └── repairs.json                 # Журнал ремонтов / отчётные данные
+├── components/
+│   ├── ui/
+│   │   └── Modal.jsx                # Универсальная оболочка окна (Escape, клик по фону, без иконок)
+│   └── business/
+│       ├── EquipmentFormModal.jsx   # Добавление/редактирование единицы техники
+│       ├── RoomFormModal.jsx        # Добавление/редактирование аудитории
+│       ├── ResponsibleFormModal.jsx # Добавление/редактирование ответственного лица
+│       └── ReportRequestModal.jsx   # Запрос отчёта: период «от/до», вид отчёта, формат XLSX / DOCX
+└── pages/
+    ├── EquipmentListPage.jsx        # Реестр техники + вызов EquipmentFormModal
+    ├── EquipmentDetailPage.jsx      # Карточка конкретной единицы техники
+    ├── DirectoriesPage.jsx          # Справочники аудиторий и ответственных + RoomFormModal / ResponsibleFormModal
+    └── AnalyticsPage.jsx            # Аналитика, история отчётов + ReportRequestModal
