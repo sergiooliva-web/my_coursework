@@ -3,6 +3,17 @@ import express from 'express';
 import cors from 'cors';
 import { pool } from './db/pool.js';
 
+import roomsRouter from './routes/rooms.routes.js';
+import responsiblesRouter from './routes/responsibles.routes.js';
+import equipmentRouter from './routes/equipment.routes.js';
+import repairsRouter from './routes/repairs.routes.js';
+
+app.use('/api/rooms', roomsRouter);
+app.use('/api/responsibles', responsiblesRouter);
+app.use('/api/equipment', equipmentRouter);
+app.use('/api/repairs', repairsRouter);
+
+
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
 
