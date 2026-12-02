@@ -8,22 +8,23 @@ import responsiblesRouter from './routes/responsibles.routes.js';
 import equipmentRouter from './routes/equipment.routes.js';
 import repairsRouter from './routes/repairs.routes.js';
 
-app.use('/api/rooms', roomsRouter);
-app.use('/api/responsibles', responsiblesRouter);
-app.use('/api/equipment', equipmentRouter);
-app.use('/api/repairs', repairsRouter);
-
-
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
 
-// Разрешаем запросы с клиентского приложения Vite и читаем JSON в теле запросов
+// Сначала CORS и парсер JSON
 app.use(
   cors({
     origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   })
 );
 app.use(express.json());
+
+// Затем маршруты API
+app.use('/api/rooms', roomsRouter);
+app.use('/api/responsibles', responsiblesRouter);
+app.use('/api/equipment', equipmentRouter);
+app.use('/api/repairs', repairsRouter);
+
 
 // Проверка состояния сервера и доступности PostgreSQL
 app.get('/api/health', async (_req, res) => {

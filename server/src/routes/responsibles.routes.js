@@ -46,11 +46,12 @@ router.get('/:id', async (req, res, next) => {
 // POST /api/responsibles — создать ответственного
 router.post('/', async (req, res, next) => {
   try {
-    const fullName = String(req.body.full_name || '').trim();
-    const position = String(req.body.position || '').trim();
-    const phone = String(req.body.phone || '').trim();
-    const email = String(req.body.email || '').trim();
-
+    const body = req.body ?? {};
+    const fullName = String(body.full_name || '').trim();
+    const position = String(body.position || '').trim();
+    const phone = String(body.phone || '').trim();
+    const email = String(body.email || '').trim();
+    
     if (!fullName || !position) {
       return res.status(400).json({
         message: 'Необходимо указать ФИО и должность ответственного лица',
