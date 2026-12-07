@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { parseId } from '../utils/parseId.js';
+import { requireRole } from '../middleware/requireRole.js'
 
 const router = Router();
 
@@ -40,7 +41,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/rooms — добавить аудиторию
-router.post('/', async (req, res, next) => {
+router.post('/', requireRole('ADMIN'), async (req, res, next) => {
   try {
     const number = String(req.body.number || '').trim();
     const building = String(req.body.building || '').trim();

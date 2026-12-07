@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { parseId } from '../utils/parseId.js';
+import { requireRole } from '../middleware/requireRole.js'
 
 const router = Router();
 
@@ -44,7 +45,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/responsibles — создать ответственного
-router.post('/', async (req, res, next) => {
+router.post('/', requireRole('ADMIN'), async (req, res, next) => {
   try {
     const body = req.body ?? {};
     const fullName = String(body.full_name || '').trim();
@@ -72,7 +73,7 @@ router.post('/', async (req, res, next) => {
 });
 
 // PUT /api/responsibles/:id — обновить данные ответственного
-router.put('/:id', async (req, res, next) => {
+router.put('/:id', requireRole('ADMIN'), async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) {
@@ -109,7 +110,7 @@ router.put('/:id', async (req, res, next) => {
 });
 
 // DELETE /api/responsibles/:id — удалить ответственного
-router.delete('/:id', async (req, res, next) => {
+router.delete('/:id', requireRole('ADMIN'), async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) {

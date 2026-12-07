@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { parseId } from '../utils/parseId.js';
+import { requireRole } from '../middleware/requireRole.js';
 
 const router = Router();
 
@@ -50,7 +51,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/repairs — создать запись о ремонте
-router.post('/', async (req, res, next) => {
+router.post('/', requireRole('ADMIN', 'OPERATOR'), async (req, res, next) => {
   try {
     const equipmentId = Number(req.body.equipment_id);
     const reason = String(req.body.reason || '').trim();
@@ -82,7 +83,7 @@ router.post('/', async (req, res, next) => {
 });
 
 // PUT /api/repairs/:id — обновить запись о ремонте
-router.put('/:id', async (req, res, next) => {
+router.put('/:id', requireRole('ADMIN'), async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) {
@@ -125,7 +126,7 @@ router.put('/:id', async (req, res, next) => {
 });
 
 // DELETE /api/repairs/:id — удалить запись о ремонте
-router.delete('/:id', async (req, res, next) => {
+router.delete('/:id', requireRole('ADMIN'), async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) {

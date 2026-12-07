@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getEquipmentList, updateEquipment } from '../api/equipmentApi';
+import { getEquipmentList, updateEquipmentStatus } from '../api/equipmentApi';
 import { getRepairsList, createRepair } from '../api/repairsApi';
 
 export default function EquipmentDetailPage() {
@@ -20,43 +20,51 @@ export default function EquipmentDetailPage() {
   // Загружаем данные техники и историю её ремонтов при смене id
   useEffect(() => {
     const loadDetails = async () => {
-      const [equipList, repairsList] = await Promise.all([
-        getEquipmentList(),
-        getRepairsList(),
-      ]);
+      try {
+        const [equipList, repairsList] = await Promise.all([
+          getEquipmentList(),
+          getRepairsList(),
+        ]);
 
-      // Ищем нужную запись по id из URL (если не найдена — берём первую для примера)
-      const found =
-        equipList.find((item) => String(item.id) === String(id)) ||
-        equipList[0] ||
-        null;
+        // Ищем нужную запись по id из URL (если не найдена — берём первую для примера)
+        const found =
+          equipList.find((item) => String(item.id) === String(id)) ||
+          equipList[0] ||
+          null;
 
-      setEquipment(found);
+        setEquipment(found);
 
-      // Фильтруем заявки на ремонт, относящиеся к выбранной единице техники
-      if (found) {
-        const itemRepairs = repairsList.filter(
-          (rep) => Number(rep.equipment_id) === Number(found.id)
-        );
-        setRepairs(itemRepairs);
-      } else {
-        setRepairs([]);
+        // Фильтруем заявки на ремонт, относящиеся к выбранной единице техники
+        if (found) {
+          const itemRepairs = repairsList.filter(
+            (rep) => Number(rep.equipment_id) === Number(found.id)
+          );
+          setRepairs(itemRepairs);
+        } else {
+          setRepairs([]);
+        }
+      } catch (err) {
+        alert(err.message || 'Ошибка при загрузке карточки оборудования');
       }
     };
 
     loadDetails();
   }, [id]);
 
-  // Смена статуса самой единицы техники через equipmentApi
+  // Смена статуса самой единицы техники (Ф-08: ADMIN и OPERATOR; ACCOUNTANT получит alert 403)
   const handleStatusChange = async (e) => {
     const nextStatus = e.target.value;
     if (!equipment || !nextStatus) return;
 
-    const updated = await updateEquipment(equipment.id, { status: nextStatus });
-    setEquipment((prev) => ({ ...prev, ...updated }));
+    try {
+      const updated = await updateEquipmentStatus(equipment.id, nextStatus);
+      setEquipment((prev) => ({ ...prev, ...updated }));
+    } catch (err) {
+      alert(err.message || 'Ошибка при изменении статуса техники');
+    }
   };
 
-  // Добавление новой заявки на ремонт в конец списка ремонтов этой единицы техники
+  // Добавление новой заявки на ремонт (Ф-11: ADMIN и OPERATOR; ACCOUNTANT получит alert 403)
   const handleAddRepair = async (e) => {
     e.preventDefault();
     if (!equipment || !description.trim()) return;
@@ -66,22 +74,26 @@ export default function EquipmentDetailPage() {
       created_at: new Date().toISOString().slice(0, 10),
       completed_at: status === 'Закрыт' ? new Date().toISOString().slice(0, 10) : null,
       description: description.trim(),
-      cost: cost !== '' ? Number(cost) : 0,
+      cost: cost !== '' ? Number(cost) : null,
       status,
     };
 
-    const createdRepair = await createRepair(payload, repairs);
+    try {
+      const createdRepair = await createRepair(payload);
 
-    setRepairs((prev) => {
-      const nextRepairs = [...prev, createdRepair];
-      console.log('[EquipmentDetailPage] Добавлена заявка на ремонт (в конец списка):', nextRepairs);
-      return nextRepairs;
-    });
+      setRepairs((prev) => {
+        const nextRepairs = [...prev, createdRepair];
+        console.log('[EquipmentDetailPage] Добавлена заявка на ремонт (в конец списка):', nextRepairs);
+        return nextRepairs;
+      });
 
-    setDescription('');
-    setCost('');
-    setStatus('Открыт');
-    setIsRepairModalOpen(false);
+      setDescription('');
+      setCost('');
+      setStatus('Открыт');
+      setIsRepairModalOpen(false);
+    } catch (err) {
+      alert(err.message || 'Ошибка при создании заявки на ремонт');
+    }
   };
 
   // Определяем класс бейджа в зависимости от статуса техники

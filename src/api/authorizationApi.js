@@ -1,23 +1,35 @@
-// Импортируем временный список пользователей из папки data
-import usersData from '../data/users.json';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
-// Имитация POST-запроса /api/auth/login на сервер
+// Реальный запрос авторизации на сервер
 export const loginRequest = async (login, password) => {
-  // Ищем совпадение логина и пароля (позже это будет делать сервер в базе данных)
-  const foundUser = usersData.find(
-    (u) => u.login === login && u.password === password
-  );
+  const response = await fetch(`${API_URL}/api/auth/login`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ login, password }),
+  });
 
-  // Если пользователь не найден — имитируем ошибку ответа от сервера
-  if (!foundUser) {
-    throw new Error('Неверный логин или пароль');
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.message || 'Неверный логин или пароль');
   }
 
-  // Возвращаем безопасные данные без пароля (как это делает настоящий API)
-  return {
-    id: foundUser.id,
-    login: foundUser.login,
-    fullName: foundUser.fullName,
-    role: foundUser.role,
+  const user = {
+    id: data.id,
+    login: data.login,
+    fullName: data.fullName ?? data.full_name,
+    role: data.role,
   };
+
+  // Сохраняем ID пользователя для передачи в заголовке X-User-Id
+  localStorage.setItem('current_user_id', String(user.id));
+
+  return user;
+};
+
+// Очистка при выходе из системы
+export const logoutRequest = () => {
+  localStorage.removeItem('current_user_id');
 };

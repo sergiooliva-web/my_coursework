@@ -34,16 +34,21 @@ export default function EquipmentListPage() {
         let isMounted = true;
 
         async function loadEquipmentPageData() {
-            const [equipmentList, roomsList, responsiblesList] = await Promise.all([
-                getEquipmentList(),
-                getRooms(),
-                getResponsibles(),
-            ]);
+            try {
+                const [equipmentList, roomsList, responsiblesList] = await Promise.all([
+                    getEquipmentList(),
+                    getRooms(),
+                    getResponsibles(),
+                ]);
 
-            if (!isMounted) return;
-            setEquipment(equipmentList || []);
-            setRooms(roomsList || []);
-            setResponsibles(responsiblesList || []);
+                if (!isMounted) return;
+                setEquipment(equipmentList || []);
+                setRooms(roomsList || []);
+                setResponsibles(responsiblesList || []);
+            } catch (err) {
+                if (!isMounted) return;
+                alert(err.message || 'Не удалось загрузить данные реестра техники');
+            }
         }
 
         loadEquipmentPageData();
@@ -76,15 +81,19 @@ export default function EquipmentListPage() {
             responsible: responsibleObj?.full_name ?? formValues.responsible ?? '',
         };
 
-        const createdItem = await createEquipment(payload, equipment);
+        try {
+            const createdItem = await createEquipment(payload);
 
-        setEquipment((prev) => {
-            const nextList = [...prev, createdItem];
-            console.log('[EquipmentListPage] Добавлена техника (в конец списка):', nextList);
-            return nextList;
-        });
+            setEquipment((prev) => {
+                const nextList = [...prev, createdItem];
+                console.log('[EquipmentListPage] Добавлена техника (в конец списка):', nextList);
+                return nextList;
+            });
 
-        setIsAddModalOpen(false);
+            setIsAddModalOpen(false);
+        } catch (err) {
+            alert(err.message || 'Ошибка при добавлении техники');
+        }
     };
 
     // Открываем модальное окно подтверждения удаления
@@ -102,10 +111,17 @@ export default function EquipmentListPage() {
         if (!equipmentToDelete) return;
 
         const targetId = equipmentToDelete.id;
-        const nextList = await deleteEquipment(targetId, equipment);
-        console.log('[EquipmentListPage] Подтверждено удаление техники id:', targetId, nextList);
-        setEquipment(nextList);
-        setEquipmentToDelete(null);
+        try {
+            await deleteEquipment(targetId);
+            setEquipment((prev) =>
+                prev.filter((item) => String(item.id) !== String(targetId))
+            );
+            console.log('[EquipmentListPage] Подтверждено удаление техники id:', targetId);
+            setEquipmentToDelete(null);
+        } catch (err) {
+            alert(err.message || 'Ошибка при удалении техники');
+            setEquipmentToDelete(null);
+        }
     };
 
     // Класс цветной плашки в зависимости от статуса техники
