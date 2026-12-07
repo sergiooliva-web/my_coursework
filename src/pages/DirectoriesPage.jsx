@@ -51,16 +51,26 @@ export default function DirectoriesPage({ type }) {
 
     // Приём данных из RoomFormModal, вызов createRoom и добавление аудитории в конец списка
     const handleAddRoom = async (formValues) => {
-        const savedRoom = await createRoom(formValues, rooms);
-        setRooms((prev) => [...prev, savedRoom]);
-        setIsRoomModalOpen(false);
+        try {
+            const savedRoom = await createRoom(formValues, rooms);
+            setRooms((prev) => [...prev, savedRoom]);
+            setIsRoomModalOpen(false);
+        } catch (error) {
+            console.error('Ошибка при добавлении аудитории:', error);
+            alert('Не удалось добавить аудиторию. Пожалуйста, проверьте введённые данные.');
+        }
     };
 
     // Приём данных из ResponsibleFormModal, вызов createResponsible и добавление в конец списка
     const handleAddResponsible = async (formValues) => {
-        const savedResponsible = await createResponsible(formValues, responsibles);
-        setResponsibles((prev) => [...prev, savedResponsible]);
-        setIsResponsibleModalOpen(false);
+        try {
+            const savedResponsible = await createResponsible(formValues, responsibles);
+            setResponsibles((prev) => [...prev, savedResponsible]);
+            setIsResponsibleModalOpen(false);
+        } catch (error) {
+            console.error('Ошибка при добавлении ответственного:', error);
+            alert('Не удалось добавить ответственного. Пожалуйста, проверьте введённые данные.');
+        }
     };
 
     // Ветка 1: Справочник учебных аудиторий

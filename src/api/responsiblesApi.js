@@ -1,43 +1,122 @@
-import responsiblePersonsData from '../data/responsible_persons.json';
-
-const getNextId = (items) => {
-    const maxId = items.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
-    return maxId + 1;
-};
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+const ENDPOINT = `${API_URL}/api/responsibles`;
 
 // GET: получить всех ответственных лиц
 export const getResponsibles = async () => {
-    return [...responsiblePersonsData];
+    const response = await fetch(ENDPOINT, {
+        method: 'GET',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+    });
+
+    const data = await response.json().catch(() => ([]));
+
+    if (!response.ok) {
+        throw new Error(data.message || 'Не удалось загрузить список ответственных лиц');
+    }
+
+    return data;
 };
 
 // GET: получить ответственного по id
-export const getResponsibleById = async (id, currentList = responsiblePersonsData) => {
-    return currentList.find((item) => String(item.id) === String(id)) || null;
+export const getResponsibleById = async (id) => {
+    const response = await fetch(`${ENDPOINT}/${id}`, {
+        method: 'GET',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        if (response.status === 404) return null;
+        throw new Error(data.message || 'Не удалось получить данные ответственного');
+    }
+
+    return data;
 };
 
 // POST: добавить нового ответственного
-export const createResponsible = async (newPerson, currentList = responsiblePersonsData) => {
-    const created = {
-        id: newPerson.id ?? getNextId(currentList),
-        full_name: String(newPerson.full_name).trim(),
-        position: String(newPerson.position).trim(),
-        phone: String(newPerson.phone).trim(),
-        email: String(newPerson.email).trim(),
+export const createResponsible = async (newPerson) => {
+    const payload = {
+        full_name: String(newPerson.full_name || '').trim(),
+        position: String(newPerson.position || '').trim(),
+        phone: String(newPerson.phone || '').trim(),
+        email: String(newPerson.email || '').trim(),
     };
 
-    console.log('[responsiblesApi.createResponsible] Создан ответственный:', created);
-    return created;
+    let response;
+    try {
+        response = await fetch(ENDPOINT, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(payload),
+        });
+    } catch (error) {
+        console.error('Сетевая ошибка при создании ответственного:', error);
+        throw new Error('Не удалось подключиться к серверу');
+    }
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.message || 'Ошибка при создании ответственного лица');
+    }
+
+    console.log('[responsiblesApi.createResponsible] Создан ответственный в БД:', data);
+    return data;
 };
 
-// PUT / PATCH: обновить данные ответственного
+// PUT: обновить данные ответственного
 export const updateResponsible = async (id, updatedFields) => {
-    return {
-        id,
-        ...updatedFields,
+    const payload = {
+        full_name: String(updatedFields.full_name || '').trim(),
+        position: String(updatedFields.position || '').trim(),
+        phone: String(updatedFields.phone || '').trim(),
+        email: String(updatedFields.email || '').trim(),
     };
+
+    let response;
+    try {
+        response = await fetch(`${ENDPOINT}/${id}`, {
+            method: 'PUT',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(payload),
+        });
+    } catch (error) {
+        console.error('Сетевая ошибка при обновлении данных ответственного:', error);
+        throw new Error('Не удалось подключиться к серверу');
+    }
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.message || 'Ошибка при обновлении данных ответственного');
+    }
+
+    return data;
 };
 
 // DELETE: удалить ответственного по id
-export const deleteResponsible = async (id, currentList = responsiblePersonsData) => {
-    return currentList.filter((item) => String(item.id) !== String(id));
+export const deleteResponsible = async (id) => {
+    let response;
+    try {
+        response = await fetch(`${ENDPOINT}/${id}`, {
+            method: 'DELETE',
+            headers: getAuthHeaders(),
+        });
+    } catch (error) {
+        console.error('Сетевая ошибка при удалении ответственного:', error);
+        throw new Error('Не удалось подключиться к серверу');
+    }
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.message || 'Ошибка при удалении ответственного лица');
+    }
+
+    return data;
 };

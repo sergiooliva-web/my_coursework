@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { parseId } from '../utils/parseId.js';
+import { requireRole } from '../middleware/requireRole.js';
 
 const router = Router();
 
@@ -54,7 +55,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/equipment — добавить единицу техники
-router.post('/', async (req, res, next) => {
+router.post('/', requireRole('ADMIN'), async (req, res, next) => {
   try {
     const inventoryNumber = String(req.body.inventory_number || '').trim();
     const name = String(req.body.name || '').trim();
@@ -103,7 +104,7 @@ router.post('/', async (req, res, next) => {
 });
 
 // PUT /api/equipment/:id — обновить единицу техники
-router.put('/:id', async (req, res, next) => {
+router.put('/:id', requireRole('ADMIN'), async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) {
@@ -164,7 +165,7 @@ router.put('/:id', async (req, res, next) => {
 });
 
 // DELETE /api/equipment/:id — удалить единицу техники
-router.delete('/:id', async (req, res, next) => {
+router.delete('/:id', requireRole('ADMIN'), async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) {
@@ -181,6 +182,32 @@ router.delete('/:id', async (req, res, next) => {
     }
 
     res.json({ deleted: true, id: result.rows[0].id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Обновление статуса при инвентаризации — ADMIN и OPERATOR (Ф-08)
+router.patch('/:id/status', requireRole('ADMIN', 'OPERATOR'), async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const status = String(req.body.status || '').trim();
+    if (!id || !status) {
+      return res.status(400).json({ message: 'Укажите корректный ID и новый статус' });
+    }
+    // Запрещаем оператору переводить в «Списана» (Ф-09 — только для ADMIN)
+    if (req.currentUser.role === 'OPERATOR' && status === 'Списана') {
+      return res.status(403).json({ message: 'Списание техники доступно только Администратору' });
+    }
+    const result = await pool.query(
+      'UPDATE equipment SET status = $1 WHERE id = $2 RETURNING id',
+      [status, id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Единица техники не найдена' });
+    }
+    const item = await pool.query(`${SELECT_EQUIPMENT_BASE} WHERE e.id = $1`, [id]);
+    res.json(item.rows[0]);
   } catch (err) {
     next(err);
   }
