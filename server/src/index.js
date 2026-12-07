@@ -7,6 +7,8 @@ import roomsRouter from './routes/rooms.routes.js';
 import responsiblesRouter from './routes/responsibles.routes.js';
 import equipmentRouter from './routes/equipment.routes.js';
 import repairsRouter from './routes/repairs.routes.js';
+import usersRouter from './routes/users.routes.js';
+import authRouter from './routes/auth.routes.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -20,6 +22,8 @@ app.use(
 app.use(express.json());
 
 // Затем маршруты API
+app.use('/api/users', usersRouter);
+app.use('/api/auth', authRouter);
 app.use('/api/rooms', roomsRouter);
 app.use('/api/responsibles', responsiblesRouter);
 app.use('/api/equipment', equipmentRouter);
