@@ -9,10 +9,10 @@ const REPORT_TYPES = [
 ];
 
 // Доступные форматы выгрузки файла
-const EXPORT_FORMATS = ['XLSX', 'DOCX'];
+const EXPORT_FORMATS = ['XLSX', 'PDF'];
 
 // Модальное окно формирования и скачивания отчёта:
-// задаёт период (с / по), вид отчёта и формат файла (XLSX или DOCX)
+// задаёт период (с / по), вид отчёта и формат файла (XLSX или PDF)
 export default function ReportRequestModal({
   isOpen,
   onClose,
@@ -154,7 +154,7 @@ export default function ReportRequestModal({
             )}
           </div>
 
-          {/* Формат для скачивания (XLSX / DOCX) */}
+          {/* Формат для скачивания (XLSX / PDF) */}
           <div className="m-form-group">
             <label htmlFor="report-format">Формат файла</label>
             <select

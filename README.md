@@ -13,7 +13,7 @@ src/
 │       ├── EquipmentFormModal.jsx   # Добавление/редактирование единицы техники
 │       ├── RoomFormModal.jsx        # Добавление/редактирование аудитории
 │       ├── ResponsibleFormModal.jsx # Добавление/редактирование ответственного лица
-│       └── ReportRequestModal.jsx   # Запрос отчёта: период «от/до», вид отчёта, формат XLSX / DOCX
+│       └── ReportRequestModal.jsx   # Запрос отчёта: период «от/до», вид отчёта, формат XLSX / PDF
 └── pages/
     ├── EquipmentListPage.jsx        # Реестр техники + вызов EquipmentFormModal
     ├── EquipmentDetailPage.jsx      # Карточка конкретной единицы техники
