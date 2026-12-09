@@ -11,6 +11,8 @@ import usersRouter from './routes/users.routes.js';
 import authRouter from './routes/auth.routes.js';
 
 import analyticsRoutes from './routes/analytics.routes.js';
+import documentsRoutes from './routes/documents.routes.js';
+
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -31,6 +33,8 @@ app.use('/api/responsibles', responsiblesRouter);
 app.use('/api/equipment', equipmentRouter);
 app.use('/api/repairs', repairsRouter);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/documents', documentsRoutes);
+
 
 
 
