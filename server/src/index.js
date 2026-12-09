@@ -25,7 +25,7 @@ app.use(
 );
 app.use(express.json());
 
-// Затем маршруты API
+// маршруты API
 app.use('/api/users', usersRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/rooms', roomsRouter);
