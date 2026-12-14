@@ -49,6 +49,9 @@ export default function MainLayout() {
           <NavLink to="/analytics" className={({ isActive }) => (isActive ? 'side-link active' : 'side-link')}>
             <span>Аналитика и отчеты</span>
           </NavLink>
+          <NavLink to="/graphics" className={({ isActive }) => (isActive ? 'side-link active' : 'side-link')}>
+            <span>Графики</span>
+          </NavLink>
         </nav>
 
         {/* Нижняя часть боковой панели: информационная карточка и профиль пользователя */}

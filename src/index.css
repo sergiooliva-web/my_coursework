@@ -465,6 +465,34 @@ body {
   white-space: nowrap;
 }
 
+.graphics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.graphics-card {
+  padding: 20px;
+}
+
+.graphics-card h2 {
+  margin-bottom: 16px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.graphics-chart {
+  position: relative;
+  height: 300px;
+}
+
+.graphics-note {
+  margin-top: 12px;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
 .room-badge {
   display: inline-block;
   padding: 4px 10px;
@@ -720,6 +748,12 @@ body {
 
 @media (max-width: 480px) {
   .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .graphics-grid {
     grid-template-columns: 1fr;
   }
 }

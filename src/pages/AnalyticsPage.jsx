@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import ReportRequestModal from '../components/business/ReportRequestModal';
+import GraphicsCharts from '../components/GraphicsCharts';
 import api from '../api/axios';
 
 function formatDisplayDate(isoDate) {
@@ -11,6 +12,7 @@ function formatDisplayDate(isoDate) {
 
 export default function AnalyticsPage() {
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+    const [switcher, setSwitcher] = useState(false);
     const [kpi, setKpi] = useState({ total_equipment: 0, total_cost: 0, in_repair: 0 });
     const [isDownloading, setIsDownloading] = useState(false);
 
@@ -124,6 +126,14 @@ export default function AnalyticsPage() {
                     <button
                         type="button"
                         className="btn btn-primary"
+                        onClick={() => setSwitcher((current) => !current)}
+                        disabled={isDownloading}
+                    >
+                        {switcher ? 'Отчеты' : 'Аналитика'}
+                    </button>
+                    <button
+                        type="button"
+                        className="btn btn-primary"
                         onClick={() => setIsReportModalOpen(true)}
                         disabled={isDownloading}
                     >
@@ -149,36 +159,39 @@ export default function AnalyticsPage() {
                     <div style={{ fontSize: '24px', fontWeight: 700 }}>{kpi.in_repair} ед.</div>
                 </div>
             </div>
-
-            <div className="table-card">
-                <div className="table-scroll">
-                    <table className="equipment-table">
-                        <thead>
-                            <tr>
-                                <th>Дата выгрузки</th>
-                                <th>Вид отчета</th>
-                                <th>Формат</th>
-                                <th>Статус</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {reportHistory.map((item) => (
-                                <tr key={item.id}>
-                                    <td className="text-muted">{item.date}</td>
-                                    <td style={{ fontWeight: 600 }}>{item.reportType}</td>
-                                    <td className="text-muted">{item.format}</td>
-                                    <td>
-                                        <span className="status-pill status-green">
-                                            <span className="status-dot" />
-                                            {item.status}
-                                        </span>
-                                    </td>
+            {switcher ? (
+                <GraphicsCharts />
+            ) : (
+                <div className="table-card">
+                    <div className="table-scroll">
+                        <table className="equipment-table">
+                            <thead>
+                                <tr>
+                                    <th>Дата выгрузки</th>
+                                    <th>Вид отчета</th>
+                                    <th>Формат</th>
+                                    <th>Статус</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {reportHistory.map((item) => (
+                                    <tr key={item.id}>
+                                        <td className="text-muted">{item.date}</td>
+                                        <td style={{ fontWeight: 600 }}>{item.reportType}</td>
+                                        <td className="text-muted">{item.format}</td>
+                                        <td>
+                                            <span className="status-pill status-green">
+                                                <span className="status-dot" />
+                                                {item.status}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
+            )}
 
             <ReportRequestModal
                 isOpen={isReportModalOpen}

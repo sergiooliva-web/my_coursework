@@ -6,6 +6,7 @@ import EquipmentListPage from '../pages/EquipmentListPage';
 import EquipmentDetailPage from '../pages/EquipmentDetailPage';
 import DirectoriesPage from '../pages/DirectoriesPage';
 import AnalyticsPage from '../pages/AnalyticsPage';
+import GraphicsPage from '../pages/GraphicsPage';
 import NotFoundPage from '../pages/NotFoundPage';
 
 
@@ -40,6 +41,7 @@ export default function AppRouter() {
                     <Route path="responsibles" element={<DirectoriesPage type="responsibles" />} />
                     <Route path="repairs" element={<DirectoriesPage type="repairs" />} />
                     <Route path="analytics" element={<AnalyticsPage />} />
+                    <Route path="graphics" element={<GraphicsPage />} />
                 </Route>
                 {/* Страница 404 для любых несуществующих адресов */}
                 <Route path="*" element={<NotFoundPage />} />
