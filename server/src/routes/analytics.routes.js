@@ -68,7 +68,90 @@ router.get('/', async (req, res, next) => {
     `;
     const repairs = (await pool.query(repairsQuery, params)).rows;
 
-    res.json({ kpi, charts: { rooms, age, repairs } });
+    const buildingFilter = building ? 'AND r.building = $1' : '';
+    const buildingParams = building ? [building] : [];
+
+    // 5. Динамика за последние 12 месяцев, включая текущий месяц
+    const monthlyQuery = `
+      WITH months AS (
+        SELECT generate_series(
+          date_trunc('month', CURRENT_DATE) - INTERVAL '11 months',
+          date_trunc('month', CURRENT_DATE),
+          INTERVAL '1 month'
+        )::date AS month
+      ),
+      equipment_by_month AS (
+        SELECT
+          date_trunc('month', e.purchase_date)::date AS month,
+          COUNT(e.id)::int AS quantity,
+          COALESCE(SUM(e.cost), 0) AS equipment_cost
+        FROM equipment e
+        LEFT JOIN rooms r ON r.id = e.room_id
+        WHERE e.purchase_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '11 months'
+          AND e.purchase_date < date_trunc('month', CURRENT_DATE) + INTERVAL '1 month'
+          ${buildingFilter}
+        GROUP BY 1
+      ),
+      repairs_by_month AS (
+        SELECT
+          date_trunc('month', rep.created_at)::date AS month,
+          COALESCE(SUM(rep.cost), 0) AS repair_cost
+        FROM repairs rep
+        JOIN equipment e ON e.id = rep.equipment_id
+        LEFT JOIN rooms r ON r.id = e.room_id
+        WHERE rep.created_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '11 months'
+          AND rep.created_at < date_trunc('month', CURRENT_DATE) + INTERVAL '1 month'
+          ${buildingFilter}
+        GROUP BY 1
+      )
+      SELECT
+        to_char(months.month, 'YYYY-MM') AS period,
+        COALESCE(equipment_by_month.quantity, 0) AS quantity,
+        COALESCE(equipment_by_month.equipment_cost, 0) AS equipment_cost,
+        COALESCE(repairs_by_month.repair_cost, 0) AS repair_cost
+      FROM months
+      LEFT JOIN equipment_by_month ON equipment_by_month.month = months.month
+      LEFT JOIN repairs_by_month ON repairs_by_month.month = months.month
+      ORDER BY months.month
+    `;
+    const monthly = (await pool.query(monthlyQuery, buildingParams)).rows;
+
+    // 6. Стоимость техники и ремонтов по категориям за весь период
+    const categoriesQuery = `
+      WITH categories AS (
+        SELECT DISTINCT e.category
+        FROM equipment e
+        LEFT JOIN rooms r ON r.id = e.room_id
+        WHERE TRUE ${buildingFilter}
+      ),
+      equipment_totals AS (
+        SELECT e.category, COALESCE(SUM(e.cost), 0) AS equipment_cost
+        FROM equipment e
+        LEFT JOIN rooms r ON r.id = e.room_id
+        WHERE TRUE ${buildingFilter}
+        GROUP BY e.category
+      ),
+      repair_totals AS (
+        SELECT e.category, COALESCE(SUM(rep.cost), 0) AS repair_cost
+        FROM repairs rep
+        JOIN equipment e ON e.id = rep.equipment_id
+        LEFT JOIN rooms r ON r.id = e.room_id
+        WHERE TRUE ${buildingFilter}
+        GROUP BY e.category
+      )
+      SELECT
+        categories.category,
+        COALESCE(equipment_totals.equipment_cost, 0) AS equipment_cost,
+        COALESCE(repair_totals.repair_cost, 0) AS repair_cost
+      FROM categories
+      LEFT JOIN equipment_totals ON equipment_totals.category = categories.category
+      LEFT JOIN repair_totals ON repair_totals.category = categories.category
+      ORDER BY COALESCE(equipment_totals.equipment_cost, 0)
+        + COALESCE(repair_totals.repair_cost, 0) DESC
+    `;
+    const categories = (await pool.query(categoriesQuery, buildingParams)).rows;
+
+    res.json({ kpi, charts: { rooms, age, repairs, monthly, categories } });
   } catch (err) {
     next(err);
   }

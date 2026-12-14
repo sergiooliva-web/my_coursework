@@ -14,6 +14,7 @@ export default function AnalyticsPage() {
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
     const [switcher, setSwitcher] = useState(false);
     const [kpi, setKpi] = useState({ total_equipment: 0, total_cost: 0, in_repair: 0 });
+    const [charts, setCharts] = useState({ monthly: [], categories: [] });
     const [isDownloading, setIsDownloading] = useState(false);
 
     const [reportHistory, setReportHistory] = useState([
@@ -39,6 +40,12 @@ export default function AnalyticsPage() {
             .then((res) => {
                 if (res.data?.kpi) {
                     setKpi(res.data.kpi);
+                }
+                if (res.data?.charts) {
+                    setCharts({
+                        monthly: res.data.charts.monthly || [],
+                        categories: res.data.charts.categories || [],
+                    });
                 }
             })
             .catch((err) => console.error('Ошибка загрузки аналитики:', err));
@@ -160,7 +167,7 @@ export default function AnalyticsPage() {
                 </div>
             </div>
             {switcher ? (
-                <GraphicsCharts />
+                <GraphicsCharts monthly={charts.monthly} categories={charts.categories} />
             ) : (
                 <div className="table-card">
                     <div className="table-scroll">
