@@ -2,6 +2,8 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import { pool } from './db/pool.js';
+import { authenticate } from './middleware/auth.middleware.js';
+import { notFoundHandler, errorHandler } from './middleware/error.middleware.js';
 
 import roomsRouter from './routes/rooms.routes.js';
 import responsiblesRouter from './routes/responsibles.routes.js';
@@ -9,57 +11,48 @@ import equipmentRouter from './routes/equipment.routes.js';
 import repairsRouter from './routes/repairs.routes.js';
 import usersRouter from './routes/users.routes.js';
 import authRouter from './routes/auth.routes.js';
-
 import analyticsRoutes from './routes/analytics.routes.js';
 import documentsRoutes from './routes/documents.routes.js';
 
-
-const app = express();
+export const app = express();
 const PORT = Number(process.env.PORT) || 4000;
 
-// Сначала CORS и парсер JSON
 app.use(
   cors({
     origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+    exposedHeaders: ['Location', 'X-Total-Count'],
   })
 );
 app.use(express.json());
 
-// маршруты API
-app.use('/api/users', usersRouter);
-app.use('/api/auth', authRouter);
-app.use('/api/rooms', roomsRouter);
-app.use('/api/responsibles', responsiblesRouter);
-app.use('/api/equipment', equipmentRouter);
-app.use('/api/repairs', repairsRouter);
-app.use('/api/analytics', analyticsRoutes);
-app.use('/api/documents', documentsRoutes);
-
-
-
-
-// Проверка состояния сервера и доступности PostgreSQL
-app.get('/api/health', async (_req, res) => {
+// Проверка состояния сервера (публичный)
+app.get('/api/v1/health', async (_req, res, next) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', service: 'uktvu-api', db: 'connected' });
+    res.json({ status: 'ok', service: 'uktvu-api', version: 'v1', db: 'connected' });
   } catch (err) {
-    console.error('[GET /api/health] Ошибка проверки БД:', err.message);
-    res.status(500).json({ status: 'error', message: 'Ошибка подключения к БД' });
+    next(err);
   }
 });
 
-// Обработка несуществующих маршрутов (404)
-app.use((_req, res) => {
-  res.status(404).json({ message: 'Маршрут не найден' });
-});
+// Публичный маршрут аутентификации
+app.use('/api/v1/auth', authRouter);
 
-// Единый обработчик ошибок сервера (500)
-app.use((err, _req, res, _next) => {
-  console.error('[Express Error]', err);
-  res.status(500).json({ message: 'Внутренняя ошибка сервера' });
-});
+// Защищённые маршруты API v1 (требуют Authorization: Bearer <token>)
+app.use('/api/v1/users', authenticate, usersRouter);
+app.use('/api/v1/rooms', authenticate, roomsRouter);
+app.use('/api/v1/responsibles', authenticate, responsiblesRouter);
+app.use('/api/v1/equipment', authenticate, equipmentRouter);
+app.use('/api/v1/repairs', authenticate, repairsRouter);
+app.use('/api/v1/analytics', authenticate, analyticsRoutes);
+app.use('/api/v1/documents', authenticate, documentsRoutes);
 
-app.listen(PORT, () => {
-  console.log(`[Server] Сервер запущен на http://localhost:${PORT}`);
-});
+// Обработка 404 и единый обработчик ошибок RFC 9457
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log(`[Server] Сервер запущен на http://localhost:${PORT}`);
+  });
+}

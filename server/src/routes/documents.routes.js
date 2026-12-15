@@ -4,6 +4,7 @@ import PDFDocument from 'pdfkit';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { pool } from '../db/pool.js';
+import { ApiError } from '../utils/ApiError.js'
 
 const router = Router();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -136,10 +137,14 @@ router.get('/inventory', async (req, res, next) => {
 });
 
 // ===== 2. PDF: Сводный отчет по корпусам =====
-router.get('/report', async (req, res, next) => {
+router.get('/reports', async (req, res, next) => {
   try {
-    const { startDate, endDate } = req.query;
-    const { whereClause, params } = buildFilter(req.query);
+    const { startDate, endDate, format = 'PDF' } = req.query;
+    const normalizedFormat = String(format).toUpperCase();
+
+    if (!['PDF', 'XLSX'].includes(normalizedFormat)) {
+      return next(ApiError.unprocessable('Некорректный формат отчёта. Допустимые значения: PDF, XLSX'));
+    }
 
     const query = `
       SELECT r.building, COUNT(e.id) AS count, COALESCE(SUM(e.cost), 0) AS total_cost
