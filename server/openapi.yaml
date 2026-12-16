@@ -225,6 +225,90 @@ components:
         email:
           type: string
 
+    RoomInput:
+      type: object
+      required: [number, building, floor]
+      properties:
+        number:
+          type: string
+          example: А-301
+        building:
+          type: string
+          example: Главный
+        floor:
+          type: integer
+          example: 3
+
+    ResponsibleInput:
+      type: object
+      required: [full_name, position]
+      properties:
+        full_name:
+          type: string
+        position:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+
+    StatusUpdateRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: В ремонте
+
+    EquipmentRepairInput:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+        status:
+          type: string
+          default: В ремонте
+        cost:
+          type: number
+          default: 0
+        completed_at:
+          type: string
+          format: date
+          nullable: true
+
+    RepairCreateInput:
+      type: object
+      required: [equipment_id, reason]
+      properties:
+        equipment_id:
+          type: integer
+        reason:
+          type: string
+        status:
+          type: string
+          default: В ремонте
+        cost:
+          type: number
+          default: 0
+        completed_at:
+          type: string
+          format: date
+          nullable: true
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        login:
+          type: string
+        full_name:
+          type: string
+        role:
+          type: string
+          enum: [ADMIN, OPERATOR, ACCOUNTANT]
+
   responses:
     Unauthorized:
       description: Отсутствует или недействителен Bearer-токен
@@ -442,3 +526,674 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /equipment/{id}/status:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+    patch:
+      tags: [Equipment]
+      summary: Изменить статус техники (ADMIN или OPERATOR)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusUpdateRequest"
+      responses:
+        "200":
+          description: Статус обновлён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Equipment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /equipment/{id}/repairs:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Equipment, Repairs]
+      summary: Получить историю ремонтов единицы техники
+      responses:
+        "200":
+          description: История ремонтов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Repair"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    post:
+      tags: [Equipment, Repairs]
+      summary: Добавить ремонт для единицы техники (ADMIN или OPERATOR)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EquipmentRepairInput"
+      responses:
+        "201":
+          description: Запись о ремонте создана
+          headers:
+            Location:
+              schema: { type: string }
+              description: URI созданного ресурса
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Repair"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /rooms:
+    get:
+      tags: [Rooms]
+      summary: Получить список аудиторий
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1, minimum: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 50, minimum: 1, maximum: 100 }
+        - in: query
+          name: building
+          schema: { type: string }
+        - in: query
+          name: floor
+          schema: { type: integer }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [id, number, building, floor], default: id }
+        - in: query
+          name: order
+          schema: { type: string, enum: [asc, desc], default: asc }
+      responses:
+        "200":
+          description: Список аудиторий с пагинацией
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Room"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Rooms]
+      summary: Создать аудиторию (только ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomInput"
+      responses:
+        "201":
+          description: Аудитория создана
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /rooms/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Rooms]
+      summary: Получить аудиторию по ID
+      responses:
+        "200":
+          description: Аудитория
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /responsibles:
+    get:
+      tags: [Responsibles]
+      summary: Получить список материально ответственных лиц
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1, minimum: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 50, minimum: 1, maximum: 100 }
+        - in: query
+          name: position
+          schema: { type: string }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [id, full_name, position, email], default: id }
+        - in: query
+          name: order
+          schema: { type: string, enum: [asc, desc], default: asc }
+      responses:
+        "200":
+          description: Список ответственных лиц с пагинацией
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Responsible"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Responsibles]
+      summary: Создать ответственное лицо (только ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResponsibleInput"
+      responses:
+        "201":
+          description: Ответственное лицо создано
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Responsible"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /responsibles/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Responsibles]
+      summary: Получить ответственное лицо по ID
+      responses:
+        "200":
+          description: Ответственное лицо
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Responsible"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    put:
+      tags: [Responsibles]
+      summary: Обновить ответственное лицо (только ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResponsibleInput"
+      responses:
+        "200":
+          description: Ответственное лицо обновлено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Responsible"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Responsibles]
+      summary: Удалить ответственное лицо (только ADMIN)
+      responses:
+        "204":
+          description: Запись удалена
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /repairs:
+    get:
+      tags: [Repairs]
+      summary: Получить список ремонтов
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1, minimum: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 50, minimum: 1, maximum: 100 }
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: equipment_id
+          schema: { type: integer }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [id, created_at, cost, status], default: id }
+        - in: query
+          name: order
+          schema: { type: string, enum: [asc, desc], default: asc }
+      responses:
+        "200":
+          description: Список ремонтов с пагинацией
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Repair"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Repairs]
+      summary: Создать запись о ремонте (ADMIN или OPERATOR)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepairCreateInput"
+      responses:
+        "201":
+          description: Запись о ремонте создана
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Repair"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /repairs/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Repairs]
+      summary: Получить запись о ремонте по ID
+      responses:
+        "200":
+          description: Запись о ремонте
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Repair"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    put:
+      tags: [Repairs]
+      summary: Обновить запись о ремонте (только ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepairCreateInput"
+      responses:
+        "200":
+          description: Запись о ремонте обновлена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Repair"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Repairs]
+      summary: Удалить запись о ремонте (только ADMIN)
+      responses:
+        "204":
+          description: Запись удалена
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /users:
+    get:
+      tags: [Users]
+      summary: Получить список пользователей (только ADMIN)
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1, minimum: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 50, minimum: 1, maximum: 100 }
+        - in: query
+          name: role
+          schema: { type: string, enum: [ADMIN, OPERATOR, ACCOUNTANT] }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [id, login, full_name, role], default: id }
+        - in: query
+          name: order
+          schema: { type: string, enum: [asc, desc], default: asc }
+      responses:
+        "200":
+          description: Список пользователей с пагинацией
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/User"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /users/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Users]
+      summary: Получить пользователя по ID (только ADMIN)
+      responses:
+        "200":
+          description: Пользователь
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /analytics:
+    get:
+      tags: [Analytics]
+      summary: Получить сводную аналитику и данные для графиков
+      parameters:
+        - in: query
+          name: startDate
+          schema: { type: string, format: date }
+        - in: query
+          name: endDate
+          schema: { type: string, format: date }
+        - in: query
+          name: building
+          schema: { type: string }
+      responses:
+        "200":
+          description: Сводные показатели и наборы данных для графиков
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  kpi:
+                    type: object
+                    properties:
+                      total_equipment: { type: number }
+                      total_cost: { type: number }
+                      in_repair: { type: number }
+                  charts:
+                    type: object
+                    properties:
+                      rooms:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            room: { type: string }
+                            count: { type: number }
+                      age:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            year: { type: integer, nullable: true }
+                            count: { type: number }
+                      repairs:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            category: { type: string }
+                            repair_cost: { type: number }
+                      monthly:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            period: { type: string, example: "2025-03" }
+                            quantity: { type: integer }
+                            equipment_cost: { type: number }
+                            repair_cost: { type: number }
+                      categories:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            category: { type: string }
+                            equipment_cost: { type: number }
+                            repair_cost: { type: number }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /documents/inventory:
+    get:
+      tags: [Documents]
+      summary: Скачать инвентаризационную ведомость в XLSX
+      parameters:
+        - in: query
+          name: startDate
+          schema: { type: string, format: date }
+        - in: query
+          name: endDate
+          schema: { type: string, format: date }
+        - in: query
+          name: building
+          schema: { type: string }
+      responses:
+        "200":
+          description: XLSX-файл инвентаризационной ведомости
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /documents/reports:
+    get:
+      tags: [Documents]
+      summary: Скачать сводный PDF-отчёт по корпусам
+      parameters:
+        - in: query
+          name: startDate
+          schema: { type: string, format: date }
+        - in: query
+          name: endDate
+          schema: { type: string, format: date }
+        - in: query
+          name: format
+          schema: { type: string, enum: [PDF, XLSX], default: PDF }
+      responses:
+        "200":
+          description: PDF-файл сводного отчёта
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /documents/repairs:
+    get:
+      tags: [Documents]
+      summary: Скачать отчёт о ремонтах в PDF или XLSX
+      parameters:
+        - in: query
+          name: startDate
+          schema: { type: string, format: date }
+        - in: query
+          name: endDate
+          schema: { type: string, format: date }
+        - in: query
+          name: building
+          schema: { type: string }
+        - in: query
+          name: format
+          schema: { type: string, enum: [PDF, XLSX], default: PDF }
+      responses:
+        "200":
+          description: Файл отчёта о ремонтах
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"

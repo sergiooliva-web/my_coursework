@@ -32,6 +32,20 @@ let createdEquipmentId = null;
 let createdRepairId = null;
 
 describe('REST API v1 (/api/v1) — интеграционные тесты', () => {
+  it('GET /api-docs/ — Swagger UI доступен (200)', async () => {
+    const res = await request(app).get('/api-docs/');
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /text\/html/);
+    assert.match(res.text, /swagger-ui/);
+  });
+
+  it('GET /docs/ — Swagger UI доступен по короткому адресу (200)', async () => {
+    const res = await request(app).get('/docs/');
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /text\/html/);
+    assert.match(res.text, /swagger-ui/);
+  });
+
   // 1. Проверка доступности сервиса
   it('1. GET /api/v1/health — возвращает статус ok (200)', async () => {
     const res = await request(app).get('/api/v1/health');

@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import swaggerUi from 'swagger-ui-express';
+import YAML from 'yamljs';
+import { fileURLToPath } from 'node:url';
 import { pool } from './db/pool.js';
 import { authenticate } from './middleware/auth.middleware.js';
 import { notFoundHandler, errorHandler } from './middleware/error.middleware.js';
@@ -16,6 +19,10 @@ import documentsRoutes from './routes/documents.routes.js';
 
 export const app = express();
 const PORT = Number(process.env.PORT) || 4000;
+// Загружаем OpenAPI спецификацию из файла openapi.yaml
+const openapiDocument = YAML.load(
+  fileURLToPath(new URL('../openapi.yaml', import.meta.url))
+);
 
 app.use(
   cors({
@@ -24,6 +31,9 @@ app.use(
   })
 );
 app.use(express.json());
+
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openapiDocument));
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiDocument));
 
 // Проверка состояния сервера (публичный)
 app.get('/api/v1/health', async (_req, res, next) => {
