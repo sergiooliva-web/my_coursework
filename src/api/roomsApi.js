@@ -1,7 +1,7 @@
 import { getAuthHeaders } from './authHeaders';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
-const ENDPOINT = `${API_URL}/api/rooms`;
+const ENDPOINT = `${API_URL}/api/v1/rooms`;
 
 // GET: получить список аудиторий из БД
 export const getRooms = async () => {
@@ -22,7 +22,7 @@ export const getRooms = async () => {
         throw new Error(data.message || 'Не удалось загрузить список аудиторий');
     }
 
-    return data;
+    return Array.isArray(data) ? data : (data.items ?? []);
 };
 
 // GET: получить аудиторию по id

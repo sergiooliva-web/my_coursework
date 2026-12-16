@@ -1,8 +1,8 @@
 export const getAuthHeaders = () => {
-  const userId = localStorage.getItem('current_user_id');
+  const token = localStorage.getItem('access_token');
 
   return {
     'Content-Type': 'application/json',
-    ...(userId ? { 'X-User-Id': userId } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 };

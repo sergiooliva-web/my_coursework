@@ -1,0 +1,91 @@
+@baseUrl = http://localhost:4000/api/v1
+
+### 1. Проверка работоспособности сервера (200 OK)
+GET {{baseUrl}}/health
+
+### 2. Вход в систему и получение JWT-токена (200 OK)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "admin",
+  "password": "kldg;dKKK:LL:LDS"
+}
+
+### Сохраняем токен из предыдущего ответа
+@token = {{login.response.body.accessToken}}
+
+### 3. Запрос без токена — проверка ошибки 401 Unauthorized (RFC 9457)
+GET {{baseUrl}}/equipment
+
+### 4. Получение списка техники с фильтрацией, сортировкой и пагинацией (200 OK)
+GET {{baseUrl}}/equipment?page=1&limit=10&sortBy=cost&order=desc
+Authorization: Bearer {{token}}
+
+### 5. Создание новой единицы техники (201 Created + Location)
+# @name createEquipment
+POST {{baseUrl}}/equipment
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "inventory_number": "УКТ-99001",
+  "name": "Монитор Dell 24\"",
+  "category": "Монитор",
+  "status": "Исправна",
+  "cost": 18500
+}
+
+### Сохраняем ID созданной техники
+@eqId = {{createEquipment.response.body.id}}
+
+### 6. Повторное создание с тем же инвентарным номером — проверка 409 Conflict
+POST {{baseUrl}}/equipment
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "inventory_number": "УКТ-99001",
+  "name": "Дубликат монитора",
+  "category": "Монитор",
+  "cost": 18500
+}
+
+### 7. Создание техники с некорректными данными — проверка 422 Unprocessable Entity
+POST {{baseUrl}}/equipment
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "inventory_number": "",
+  "name": "",
+  "cost": -50
+}
+
+### 8. Получение карточки техники по ID (200 OK)
+GET {{baseUrl}}/equipment/{{eqId}}
+Authorization: Bearer {{token}}
+
+### 9. Запрос несуществующей карточки — проверка 404 Not Found
+GET {{baseUrl}}/equipment/999999
+Authorization: Bearer {{token}}
+
+### 10. Создание заявки на ремонт для техники (вложенный ресурс, 201 Created)
+POST {{baseUrl}}/equipment/{{eqId}}/repairs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reason": "Диагностика блока питания",
+  "status": "В ремонте",
+  "cost": 1200
+}
+
+### 11. Просмотр истории ремонтов единицы техники (200 OK)
+GET {{baseUrl}}/equipment/{{eqId}}/repairs
+Authorization: Bearer {{token}}
+
+### 12. Удаление созданной единицы техники (204 No Content)
+DELETE {{baseUrl}}/equipment/{{eqId}}
+Authorization: Bearer {{token}}

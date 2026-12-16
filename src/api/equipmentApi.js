@@ -1,7 +1,7 @@
 import { getAuthHeaders } from './authHeaders';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
-const ENDPOINT = `${API_URL}/api/equipment`;
+const ENDPOINT = `${API_URL}/api/v1/equipment`;
 
 // Нормализация полей (приводим cost к числу, сохраняем совместимость room / room_id)
 const normalizeEquipmentFromApi = (item) => {
@@ -30,10 +30,11 @@ export const getEquipmentList = async () => {
   const data = await response.json().catch(() => ([]));
 
   if (!response.ok) {
-    throw new Error(data.message || 'Не удалось загрузить реестр техники');
+    throw new Error(data.detail || data.message || 'Не удалось загрузить реестр техники');
   }
 
-  return Array.isArray(data) ? data.map(normalizeEquipmentFromApi) : [];
+  const items = Array.isArray(data) ? data : (data.items ?? []);
+  return items.map(normalizeEquipmentFromApi);
 };
 
 // GET: получить единицу техники по id

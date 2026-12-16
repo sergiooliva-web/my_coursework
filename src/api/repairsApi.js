@@ -1,7 +1,7 @@
 import { getAuthHeaders } from './authHeaders';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
-const ENDPOINT = `${API_URL}/api/repairs`;
+const ENDPOINT = `${API_URL}/api/v1/repairs`;
 
 // Нормализация полей на случай, если фронт использует description, а БД — reason
 const normalizeRepairFromApi = (item) => {
@@ -32,7 +32,8 @@ export const getRepairsList = async () => {
     throw new Error(data.message || 'Не удалось загрузить список заявок на ремонт');
   }
 
-  return Array.isArray(data) ? data.map(normalizeRepairFromApi) : [];
+  const items = Array.isArray(data)? data: (data.items ?? []);
+  return items.map(normalizeRepairFromApi);
 };
 
 // GET: получить заявку на ремонт по id

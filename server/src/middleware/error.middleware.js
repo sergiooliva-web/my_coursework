@@ -9,15 +9,16 @@ export function errorHandler(err, req, res, _next) {
 
   // Обработка нарушений ограничений PostgreSQL
   if (!(err instanceof ApiError)) {
-    if (err.code === 'УКТ-000142') {
+    if (err.code === '23505') {
       apiErr = ApiError.conflict('Запись с такими уникальными данными уже существует');
-    } else if (err.code === 'УКТ-000142' || err.code === 'УКТ-000143') {
+    } else if (err.code === '22P02' || err.code === '23503') {
       apiErr = ApiError.unprocessable('Некорректный формат идентификатора или ссылка на несуществующую запись');
     } else {
       console.error('[Unhandled Error]', err);
       apiErr = new ApiError(500, 'Internal Server Error', 'Внутренняя ошибка сервера');
     }
   }
+
 
   const problemDetails = {
     type: `https://httpstatuses.com{apiErr.status}`,

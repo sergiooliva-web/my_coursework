@@ -1,0 +1,444 @@
+openapi: 3.0.3
+info:
+  title: УКТВУ API — Система учёта компьютерной техники в учебных аудиториях
+  version: 1.0.0
+  description: RESTful API (версия v1) для управления реестром оборудования, аудиториями, ответственными лицами, ремонтами, аналитикой и выгрузкой отчётов.
+
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Локальный сервер разработки
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ProblemDetails:
+      type: object
+      required: [type, title, status, detail, instance]
+      properties:
+        type:
+          type: string
+          example: https://httpstatuses.com
+        title:
+          type: string
+          example: Unprocessable Entity
+        status:
+          type: integer
+          example: 422
+        detail:
+          type: string
+          example: Ошибка валидации входных данных
+        instance:
+          type: string
+          example: /api/v1/equipment
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 50
+        total:
+          type: integer
+          example: 12
+        totalPages:
+          type: integer
+          example: 1
+
+    LoginRequest:
+      type: object
+      required: [login, password]
+      properties:
+        login:
+          type: string
+          example: admin
+        password:
+          type: string
+          example: admin123
+
+    LoginResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        user:
+          type: object
+          properties:
+            id:
+              type: integer
+            login:
+              type: string
+            fullName:
+              type: string
+            role:
+              type: string
+              enum: [ADMIN, OPERATOR, ACCOUNTANT]
+
+    Equipment:
+      type: object
+      properties:
+        id:
+          type: integer
+        inventory_number:
+          type: string
+          example: УКТ-000142
+        name:
+          type: string
+          example: Системный блок Intel Core i5
+        category:
+          type: string
+          example: Компьютер
+        room_id:
+          type: integer
+          nullable: true
+        room:
+          type: string
+          nullable: true
+        building:
+          type: string
+          nullable: true
+        responsible_person_id:
+          type: integer
+          nullable: true
+        responsible:
+          type: string
+          nullable: true
+        status:
+          type: string
+          example: Исправна
+        cost:
+          type: number
+          example: 56000
+        purchase_date:
+          type: string
+          format: date
+          nullable: true
+
+    EquipmentInput:
+      type: object
+      required: [inventory_number, name, category]
+      properties:
+        inventory_number:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        room_id:
+          type: integer
+          nullable: true
+        responsible_person_id:
+          type: integer
+          nullable: true
+        status:
+          type: string
+          default: Исправна
+        cost:
+          type: number
+          default: 0
+        purchase_date:
+          type: string
+          format: date
+          nullable: true
+
+    Repair:
+      type: object
+      properties:
+        id:
+          type: integer
+        equipment_id:
+          type: integer
+        inventory_number:
+          type: string
+        equipment_name:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+          example: В ремонте
+        cost:
+          type: number
+        created_at:
+          type: string
+          format: date
+        completed_at:
+          type: string
+          format: date
+          nullable: true
+
+    RepairInput:
+      type: object
+      required: [reason]
+      properties:
+        equipment_id:
+          type: integer
+        reason:
+          type: string
+        status:
+          type: string
+          default: В ремонте
+        cost:
+          type: number
+          default: 0
+        completed_at:
+          type: string
+          format: date
+          nullable: true
+
+    Room:
+      type: object
+      properties:
+        id:
+          type: integer
+        number:
+          type: string
+          example: А-301
+        building:
+          type: string
+          example: Главный
+        floor:
+          type: integer
+          example: 3
+
+    Responsible:
+      type: object
+      properties:
+        id:
+          type: integer
+        full_name:
+          type: string
+        position:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+
+  responses:
+    Unauthorized:
+      description: Отсутствует или недействителен Bearer-токен
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Forbidden:
+      description: Недостаточно прав для выполнения операции
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Conflict:
+      description: Конфликт уникальности данных
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ValidationError:
+      description: Ошибка валидации данных запроса
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+security:
+  - BearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Проверка работоспособности API и БД
+      security: []
+      responses:
+        "200":
+          description: Сервис доступен
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Аутентификация пользователя и получение JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Успешный вход
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /equipment:
+    get:
+      tags: [Equipment]
+      summary: Получить список компьютерной техники
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 50 }
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: room_id
+          schema: { type: integer }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: sortBy
+          schema:
+            {
+              type: string,
+              enum:
+                [
+                  id,
+                  inventory_number,
+                  name,
+                  category,
+                  status,
+                  cost,
+                  purchase_date,
+                ],
+            }
+        - in: query
+          name: order
+          schema: { type: string, enum: [asc, desc] }
+      responses:
+        "200":
+          description: Список оборудования с пагинацией
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Equipment"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags: [Equipment]
+      summary: Добавить новую единицу техники (только ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EquipmentInput"
+      responses:
+        "201":
+          description: Оборудование создано
+          headers:
+            Location:
+              schema: { type: string }
+              description: URI созданного ресурса
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Equipment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /equipment/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Equipment]
+      summary: Получить карточку оборудования по ID
+      responses:
+        "200":
+          description: Данные оборудования
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Equipment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    put:
+      tags: [Equipment]
+      summary: Обновить запись об оборудовании (только ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EquipmentInput"
+      responses:
+        "200":
+          description: Запись обновлена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Equipment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+    delete:
+      tags: [Equipment]
+      summary: Удалить единицу техники (только ADMIN)
+      responses:
+        "204":
+          description: Запись удалена (без тела ответа)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"

@@ -1,13 +1,12 @@
+import { getAuthHeaders } from './authHeaders';
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
-const ENDPOINT = `${API_URL}/api/responsibles`;
+const ENDPOINT = `${API_URL}/api/v1/responsibles`;
 
 // GET: получить всех ответственных лиц
 export const getResponsibles = async () => {
     const response = await fetch(ENDPOINT, {
         method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-        },
+        headers: getAuthHeaders(),
     });
 
     const data = await response.json().catch(() => ([]));
@@ -16,16 +15,14 @@ export const getResponsibles = async () => {
         throw new Error(data.message || 'Не удалось загрузить список ответственных лиц');
     }
 
-    return data;
+    return Array.isArray(data) ? data : (data.items ?? []);
 };
 
 // GET: получить ответственного по id
 export const getResponsibleById = async (id) => {
     const response = await fetch(`${ENDPOINT}/${id}`, {
         method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-        },
+        headers: getAuthHeaders(),
     });
 
     const data = await response.json().catch(() => ({}));
